@@ -5,37 +5,11 @@ import L from "leaflet";
 import { loadIndex } from "../data/client.ts";
 import type { Index, SchoolEntry } from "../data/client.ts";
 import { haversineKm } from "../utils/geo.ts";
+import { BAND_COLORS, NO_DATA_COLOR, percentileColor, percentileRank } from "../utils/score.ts";
 import { useAddressSearch } from "../hooks/useAddressSearch.ts";
 
 const GOTHENBURG_CENTER: [number, number] = [57.7089, 11.9746];
 const DEFAULT_ZOOM = 12;
-
-/** Five bands from lowest to highest, relative to the selected year's schools. */
-const BAND_COLORS = ["var(--danger)", "#f0883e", "#d29922", "#9cc94b", "var(--good)"];
-const NO_DATA_COLOR = "var(--faint)";
-
-/**
- * Most schools score high in absolute terms (median ~83/100), so a fixed
- * threshold paints nearly every marker green. Colour by percentile instead.
- */
-/** Share of the year's schools scoring strictly lower (0..1), or null without data. */
-function percentileRank(value: number | null, sorted: number[]): number | null {
-  if (value === null || sorted.length === 0) return null;
-  let lo = 0;
-  let hi = sorted.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (sorted[mid] < value) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo / sorted.length;
-}
-
-function percentileColor(value: number | null, sorted: number[]): string {
-  const pct = percentileRank(value, sorted);
-  if (pct === null) return NO_DATA_COLOR;
-  return BAND_COLORS[Math.min(BAND_COLORS.length - 1, Math.floor(pct * BAND_COLORS.length))];
-}
 
 const iconCache = new Map<string, L.DivIcon>();
 function schoolIcon(color: string): L.DivIcon {

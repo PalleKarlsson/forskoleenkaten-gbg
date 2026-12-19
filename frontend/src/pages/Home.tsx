@@ -1,279 +1,230 @@
 import { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { loadIndex } from "../data/client.ts";
-import type { Index, SchoolEntry, AreaEntry } from "../data/client.ts";
+import type { Index, SchoolEntry } from "../data/client.ts";
 import { SchoolSearch } from "../components/SchoolSearch.tsx";
+import { percentileColor, percentileRank } from "../utils/score.ts";
+
+type SortKey = "score" | "name" | "svar";
+
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: "score", label: "Högst snitt" },
+  { key: "name", label: "Namn" },
+  { key: "svar", label: "Flest svar" },
+];
 
 export function Home() {
   const [index, setIndex] = useState<Index | null>(null);
-  const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
 
   useEffect(() => {
     loadIndex()
-      .then((data) => {
-        setIndex(data);
-        const latest = Math.max(...data.schools.map((s) => s.year));
-        if (Number.isFinite(latest)) setSelectedYear(latest);
-      })
+      .then(setIndex)
       .catch((err) => setError(err.message));
   }, []);
 
-  const yearAreas = useMemo(() => {
-    if (!index || !selectedYear) return [];
-    // Hide summary/category areas that contain no schools ("Göteborg GR (total)")
-    const withSchools = new Set(index.schools.map((s) => s.areaId));
-    return index.areas.filter((a) => a.year === selectedYear && withSchools.has(a.id));
-  }, [index, selectedYear]);
-
-  // Only offer years that actually have school data
   const years = useMemo(() => {
     if (!index) return [];
     const withData = new Set(index.schools.map((s) => s.year));
-    return index.years.filter((y) => withData.has(y.year));
+    return index.years.filter((y) => withData.has(y.year)).map((y) => y.year);
   }, [index]);
 
-  const yearSchools = useMemo(() => {
-    if (!index || !selectedYear) return [];
-    return index.schools.filter((s) => s.year === selectedYear);
-  }, [index, selectedYear]);
+  const selectedYear = Number(params.get("ar")) || years[0] || null;
+  const selectedArea = params.get("omrade") ? Number(params.get("omrade")) : null;
+  const sort = (params.get("sortera") as SortKey) || "score";
 
-  const schoolsByArea = useMemo(() => {
-    const map = new Map<number, SchoolEntry[]>();
-    for (const s of yearSchools) {
-      if (!map.has(s.areaId)) map.set(s.areaId, []);
-      map.get(s.areaId)!.push(s);
+  const update = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null) next.delete(k);
+      else next.set(k, v);
     }
-    return map;
-  }, [yearSchools]);
+    setParams(next, { replace: true });
+  };
+
+  const yearSchools = useMemo(
+    () => (index && selectedYear ? index.schools.filter((s) => s.year === selectedYear) : []),
+    [index, selectedYear],
+  );
+
+  const sortedScores = useMemo(
+    () => yearSchools.map((s) => s.avgNormalized).filter((v): v is number => v != null).sort((a, b) => a - b),
+    [yearSchools],
+  );
+
+  const areas = useMemo(() => {
+    if (!index || !selectedYear) return [];
+    return index.areas
+      .filter((a) => a.year === selectedYear)
+      .map((a) => {
+        const list = yearSchools.filter((s) => s.areaId === a.id);
+        const means = list.map((s) => s.avgMean).filter((v): v is number => v != null);
+        return { ...a, count: list.length, avg: means.length ? means.reduce((x, y) => x + y, 0) / means.length : null };
+      })
+      .filter((a) => a.count > 0)
+      .sort((a, b) => a.name.localeCompare(b.name, "sv"));
+  }, [index, selectedYear, yearSchools]);
+
+  const visible = useMemo(() => {
+    const list = selectedArea ? yearSchools.filter((s) => s.areaId === selectedArea) : yearSchools;
+    return [...list].sort((a, b) => {
+      if (sort === "name") return a.name.localeCompare(b.name, "sv");
+      if (sort === "svar") return (b.respondents ?? -1) - (a.respondents ?? -1);
+      return (b.avgMean ?? -1) - (a.avgMean ?? -1);
+    });
+  }, [yearSchools, selectedArea, sort]);
 
   if (error) {
     return (
-      <div>
+      <div className="page">
         <h2>Kunde inte ladda data</h2>
         <p style={{ color: "var(--danger)" }}>{error}</p>
-        <p style={{ color: "var(--muted)" }}>
-          Har du kört pipeline och exporterat data? Se README.md.
-        </p>
       </div>
     );
   }
 
-  if (!index) return <p>Laddar...</p>;
+  if (!index) return <p className="page" style={{ color: "var(--muted)" }}>Laddar…</p>;
 
-  function handleSchoolSelect(school: SchoolEntry, unitReportId?: number) {
-    const targetId = unitReportId ?? school.reportId;
-    if (targetId) {
-      navigate(`/school/${targetId}`);
-    }
-  }
+  const areaName = areas.find((a) => a.id === selectedArea)?.name;
 
   return (
-    <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0" }}>
-      <div style={{ marginBottom: 24 }}>
-        <SchoolSearch
-          schools={index.schools}
-          onSelect={handleSchoolSelect}
-        />
-      </div>
+    <div className="page browse">
+      <header className="browse-hero fade-in">
+        <div className="eyebrow">Vårdnadshavarenkäten {years[years.length - 1]}–{years[0]}</div>
+        <h2>Hur nöjda är föräldrarna med sin förskola?</h2>
+        <p>
+          Varje år svarar vårdnadshavare i Göteborg på frågor om trygghet, lärande, inflytande och kontakten med
+          förskolan. Här finns svaren för {index.schools.filter((s) => s.year === years[0]).length} förskolor i år –
+          sök, sortera eller jämför.
+        </p>
+        <div className="browse-search">
+          <SchoolSearch
+            schools={index.schools}
+            onSelect={(school, unitReportId) => {
+              const id = unitReportId ?? school.reportId;
+              if (id) navigate(`/school/${id}`);
+            }}
+          />
+        </div>
+      </header>
 
-      <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
-        {years.map((y) => (
+      <section className="browse-controls fade-in fade-in-1" aria-label="Filter">
+        <div className="chip-row" role="group" aria-label="År">
+          {years.map((y) => (
+            <button
+              key={y}
+              type="button"
+              className={`chip${y === selectedYear ? " chip--active" : ""}`}
+              aria-pressed={y === selectedYear}
+              onClick={() => update({ ar: y === years[0] ? null : String(y), omrade: null })}
+            >
+              {y}
+            </button>
+          ))}
+        </div>
+
+        <div className="area-grid" role="group" aria-label="Område">
           <button
-            key={y.year}
-            onClick={() => setSelectedYear(y.year)}
-            style={{
-              padding: "8px 16px",
-              border: y.year === selectedYear ? "1px solid var(--accent)" : "1px solid var(--border)",
-              borderRadius: 6,
-              background: y.year === selectedYear ? "var(--accent)" : "var(--surface)",
-              color: y.year === selectedYear ? "var(--bg)" : "var(--text)",
-              cursor: "pointer",
-              fontSize: 14,
-              fontWeight: y.year === selectedYear ? 600 : 400,
-              transition: "background 0.15s, border-color 0.15s",
-            }}
+            type="button"
+            className={`area-chip${selectedArea === null ? " area-chip--active" : ""}`}
+            onClick={() => update({ omrade: null })}
           >
-            {y.year}
+            <span className="area-chip__name">Alla områden</span>
+            <span className="area-chip__meta">{yearSchools.length} förskolor</span>
           </button>
-        ))}
-      </div>
+          {areas.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              className={`area-chip${a.id === selectedArea ? " area-chip--active" : ""}`}
+              onClick={() => update({ omrade: a.id === selectedArea ? null : String(a.id) })}
+            >
+              <span className="area-chip__name">{a.name}</span>
+              <span className="area-chip__meta">
+                {a.count} st{a.avg != null && ` · snitt ${a.avg.toFixed(2)}`}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
 
-      {selectedYear && (
-        <>
-          <h2 style={{ fontSize: 20, marginBottom: 16 }}>
-            {selectedYear} — {yearAreas.length} områden, {yearSchools.length} förskolor
-          </h2>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
-              gap: 16,
-            }}
-          >
-            {yearAreas.map((area) => (
-              <AreaCard
-                key={area.id}
-                area={area}
-                schools={schoolsByArea.get(area.id) || []}
-                onSchoolClick={(s) => handleSchoolSelect(s)}
-              />
+      <section className="card school-table fade-in fade-in-2">
+        <div className="school-table__head">
+          <h3>
+            {areaName ?? "Alla förskolor"} <span className="muted">· {selectedYear} · {visible.length} st</span>
+          </h3>
+          <div className="segmented" role="group" aria-label="Sortera">
+            {SORTS.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                aria-pressed={sort === s.key}
+                className={sort === s.key ? "active" : undefined}
+                onClick={() => update({ sortera: s.key === "score" ? null : s.key })}
+              >
+                {s.label}
+              </button>
             ))}
           </div>
-        </>
-      )}
+        </div>
+        <ol className="school-rows">
+          {visible.map((s) => (
+            <SchoolRow key={s.id} school={s} sortedScores={sortedScores} showArea={!selectedArea} />
+          ))}
+        </ol>
+      </section>
     </div>
   );
 }
 
-function AreaCard({
-  area,
-  schools,
-  onSchoolClick,
-}: {
-  area: AreaEntry;
-  schools: SchoolEntry[];
-  onSchoolClick: (s: SchoolEntry) => void;
-}) {
-  const [expanded, setExpanded] = useState(false);
-
-  const avgMean =
-    schools.filter((s) => s.avgMean !== null).length > 0
-      ? (
-          schools
-            .filter((s) => s.avgMean !== null)
-            .reduce((sum, s) => sum + s.avgMean!, 0) /
-          schools.filter((s) => s.avgMean !== null).length
-        ).toFixed(2)
-      : "—";
+function SchoolRow({ school, sortedScores, showArea }: { school: SchoolEntry; sortedScores: number[]; showArea: boolean }) {
+  const [open, setOpen] = useState(false);
+  const units = school.units ?? [];
+  const color = percentileColor(school.avgNormalized ?? null, sortedScores);
+  const pct = percentileRank(school.avgNormalized ?? null, sortedScores);
+  // Bar spans the 3.0–5.0 range where nearly all schools fall
+  const bar = school.avgMean != null ? Math.max(0, Math.min(1, (school.avgMean - 3) / 2)) : 0;
 
   return (
-    <div
-      style={{
-        border: "1px solid var(--border)",
-        borderRadius: 8,
-        padding: 16,
-        background: "var(--surface)",
-        transition: "border-color 0.15s",
-      }}
-    >
-      <div
-        onClick={() => setExpanded(!expanded)}
-        style={{ cursor: "pointer" }}
-      >
-        <h3 style={{ margin: "0 0 4px", fontSize: 16, color: "var(--text)" }}>{area.name}</h3>
-        <p style={{ margin: 0, color: "var(--muted)", fontSize: 13 }}>
-          {schools.length} förskolor · Snitt: {avgMean}
-        </p>
+    <li className="school-row">
+      <div className="school-row__main">
+        <span className="school-dot school-dot--inline" style={{ background: color }} title={pct != null ? `Högre snitt än ${Math.round(pct * 100)} % av årets förskolor` : "Ingen data"} />
+        <div className="school-row__name">
+          {school.reportId ? <Link to={`/school/${school.reportId}`}>{school.name}</Link> : <span>{school.name}</span>}
+          <span className="school-row__sub">
+            {showArea && school.areaName}
+            {showArea && school.respondents != null && " · "}
+            {school.respondents != null && `${school.respondents} svar`}
+            {school.responseRate != null && ` (${school.responseRate} %)`}
+            {school.respondents != null && school.respondents < 10 && (
+              <span className="tag-few" title="Snittet bygger på få svar och kan svänga mycket mellan åren">få svar</span>
+            )}
+          </span>
+        </div>
+        <div className="score-cell" aria-label={school.avgMean != null ? `Snitt ${school.avgMean.toFixed(2)}` : "Ingen data"}>
+          <span className="score-bar">
+            <span style={{ width: `${bar * 100}%`, background: color }} />
+          </span>
+          <strong>{school.avgMean != null ? school.avgMean.toFixed(2) : "—"}</strong>
+        </div>
+        {units.length > 0 ? (
+          <button type="button" className="units-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
+            {units.length} avd. <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+          </button>
+        ) : (
+          <span className="units-toggle units-toggle--empty" />
+        )}
       </div>
-
-      {expanded && (
-        <ul
-          style={{
-            margin: "12px 0 0",
-            padding: 0,
-            listStyle: "none",
-            maxHeight: 400,
-            overflow: "auto",
-          }}
-        >
-          {schools
-            .sort((a, b) => a.name.localeCompare(b.name, "sv"))
-            .map((s) => (
-              <SchoolItem key={s.id} school={s} onSchoolClick={onSchoolClick} />
-            ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function SchoolItem({
-  school,
-  onSchoolClick,
-}: {
-  school: SchoolEntry;
-  onSchoolClick: (s: SchoolEntry) => void;
-}) {
-  const [unitsExpanded, setUnitsExpanded] = useState(false);
-  const navigate = useNavigate();
-  const hasUnits = school.units && school.units.length > 0;
-
-  return (
-    <li>
-      <div
-        style={{
-          padding: "6px 8px",
-          cursor: school.reportId ? "pointer" : "default",
-          borderRadius: 4,
-          fontSize: 14,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          opacity: school.reportId ? 1 : 0.5,
-          color: "var(--text)",
-          transition: "background 0.1s",
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-2)")}
-        onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-      >
-        <span
-          onClick={() => school.reportId && onSchoolClick(school)}
-          style={{ cursor: school.reportId ? "pointer" : "default", flex: 1 }}
-        >
-          {school.name}
-        </span>
-        <span style={{ color: "var(--muted)", fontSize: 12, display: "flex", alignItems: "center", gap: 8 }}>
-          {school.avgMean !== null ? school.avgMean.toFixed(2) : "—"}
-          {school.respondents !== null && ` · ${school.respondents} svar`}
-          {hasUnits && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setUnitsExpanded(!unitsExpanded);
-              }}
-              style={{
-                padding: "2px 6px",
-                fontSize: 11,
-                border: "1px solid var(--border)",
-                borderRadius: 4,
-                background: unitsExpanded ? "var(--surface-2)" : "transparent",
-                color: "var(--muted)",
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {school.units!.length} enheter {unitsExpanded ? "▾" : "▸"}
-            </button>
-          )}
-        </span>
-      </div>
-      {hasUnits && unitsExpanded && (
-        <ul style={{ margin: 0, padding: "0 0 0 16px", listStyle: "none" }}>
-          {school.units!.map((unit, i) => (
-            <li
-              key={unit.reportId ?? i}
-              onClick={() => unit.reportId && navigate(`/school/${unit.reportId}`)}
-              style={{
-                padding: "4px 8px",
-                cursor: unit.reportId ? "pointer" : "default",
-                borderRadius: 4,
-                fontSize: 13,
-                display: "flex",
-                justifyContent: "space-between",
-                opacity: unit.reportId ? 1 : 0.5,
-                color: "var(--text-2)",
-                transition: "background 0.1s",
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-2)")}
-              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-            >
-              <span>{unit.name}</span>
-              <span style={{ color: "var(--muted)", fontSize: 11 }}>
-                {unit.avgMean !== null ? unit.avgMean.toFixed(2) : "—"}
-                {unit.respondents !== null && ` · ${unit.respondents} svar`}
+      {open && (
+        <ul className="unit-rows">
+          {units.map((u, i) => (
+            <li key={u.reportId ?? i}>
+              {u.reportId ? <Link to={`/school/${u.reportId}`}>{u.name}</Link> : <span>{u.name}</span>}
+              <span className="muted">
+                {u.avgMean != null ? u.avgMean.toFixed(2) : "—"}
+                {u.respondents != null && ` · ${u.respondents} svar`}
               </span>
             </li>
           ))}
