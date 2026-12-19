@@ -28,10 +28,11 @@ export function CompareDemographics({ schools, colorMap }: Props) {
           },
         },
         grid: {
-          left: 150,
+          left: 10,
+          containLabel: true,
           right: 60,
           top: 10,
-          bottom: 10,
+          bottom: 28,
         },
         xAxis: {
           type: "value",

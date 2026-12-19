@@ -298,7 +298,7 @@ export function ComparePicker() {
         }}
       >
         <span style={{ color: "#8b949e", fontSize: 14 }}>
-          {selected.size} förskola{selected.size !== 1 ? "r" : ""} valda
+          {selected.size} {selected.size === 1 ? "förskola vald" : "förskolor valda"}
         </span>
         <button
           onClick={handleCompare}

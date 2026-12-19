@@ -108,8 +108,8 @@ export function Compare() {
             </p>
             {s.metadata && (
               <p style={{ margin: "4px 0 0", fontSize: 13, color: "#8b949e" }}>
-                Svarsfrekvens: {s.metadata.responseRate ?? "—"}% ·{" "}
-                {s.metadata.respondents ?? "—"} svar
+                Svarsfrekvens: {s.metadata.responseRate != null ? `${s.metadata.responseRate}%` : "—"}
+                {s.metadata.respondents != null && ` · ${s.metadata.respondents} svar`}
               </p>
             )}
           </div>

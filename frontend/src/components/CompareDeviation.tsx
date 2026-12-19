@@ -77,7 +77,8 @@ export function CompareDeviation({ schools, colorMap }: Props) {
       bottom: 0,
     },
     grid: {
-      left: 150,
+      left: 10,
+      containLabel: true,
       right: 30,
       top: 10,
       bottom: 60,
