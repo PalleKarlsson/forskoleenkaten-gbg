@@ -85,3 +85,155 @@ a {
 .leaflet-control-attribution a {
   color: #58a6ff !important;
 }
+
+/* ── Site header ─────────────────────────────────────────── */
+.site-header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 10px 16px;
+  min-height: 60px;
+  background: #161b22;
+  border-bottom: 1px solid #30363d;
+}
+
+.site-title {
+  color: #e6edf3;
+  text-decoration: none;
+}
+
+.site-title h1 {
+  margin: 0;
+  font-size: 20px;
+  white-space: nowrap;
+}
+
+.site-nav {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.nav-link {
+  color: #8b949e;
+  text-decoration: none;
+  font-size: 14px;
+  padding: 4px 0;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.nav-link:hover {
+  color: #e6edf3;
+}
+
+.nav-link--active {
+  color: #58a6ff;
+  font-weight: 600;
+  border-bottom-color: #58a6ff;
+}
+
+.site-header__meta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.site-source {
+  color: #6e7681;
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.site-source:hover {
+  color: #8b949e;
+}
+
+.site-github {
+  color: #6e7681;
+  display: flex;
+  transition: color 0.15s;
+}
+
+.site-github:hover {
+  color: #e6edf3;
+}
+
+:focus-visible {
+  outline: 2px solid #58a6ff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .site-header {
+    gap: 14px;
+    padding: 8px 12px;
+    min-height: 52px;
+  }
+  .site-title h1 {
+    font-size: 16px;
+  }
+  .site-source {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .site-title h1 {
+    font-size: 14px;
+  }
+  .site-header {
+    gap: 10px;
+  }
+}
+
+/* ── Map overlay controls ────────────────────────────────── */
+.map-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  left: 64px;
+  z-index: 1000;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.map-controls > * {
+  pointer-events: auto;
+}
+
+.map-search {
+  position: relative;
+  width: 320px;
+  max-width: 100%;
+}
+
+.map-search input {
+  width: 100%;
+}
+
+.map-panel {
+  position: absolute;
+  top: 64px;
+  right: 12px;
+  width: 320px;
+  max-height: calc(100% - 84px);
+}
+
+@media (max-width: 720px) {
+  .map-search {
+    flex: 1 1 100%;
+    width: auto;
+  }
+  .map-panel {
+    left: 12px;
+    width: auto;
+    top: auto;
+    bottom: 12px;
+    max-height: 45%;
+  }
+}

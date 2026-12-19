@@ -31,3 +31,6 @@ pipeline/tests/snapshots/*-layout.txt
 
 # Vite
 frontend/.vite/
+
+# Playwright MCP screenshots/logs
+.playwright-mcp/

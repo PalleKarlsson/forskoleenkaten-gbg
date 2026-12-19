@@ -10,26 +10,45 @@ import { useAddressSearch } from "../hooks/useAddressSearch.ts";
 const GOTHENBURG_CENTER: [number, number] = [57.7089, 11.9746];
 const DEFAULT_ZOOM = 12;
 
-function scoreColor(normalized: number | null): string {
-  if (normalized === null) return "#484f58";
-  if (normalized >= 70) return "#3fb950";
-  if (normalized >= 50) return "#d29922";
-  return "#f85149";
+/** Five bands from lowest to highest, relative to the selected year's schools. */
+const BAND_COLORS = ["#f85149", "#f0883e", "#d29922", "#9cc94b", "#3fb950"];
+const NO_DATA_COLOR = "#484f58";
+
+/**
+ * Most schools score high in absolute terms (median ~83/100), so a fixed
+ * threshold paints nearly every marker green. Colour by percentile instead.
+ */
+function percentileColor(value: number | null, sorted: number[]): string {
+  if (value === null || sorted.length === 0) return NO_DATA_COLOR;
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid] < value) lo = mid + 1;
+    else hi = mid;
+  }
+  const pct = lo / sorted.length;
+  return BAND_COLORS[Math.min(BAND_COLORS.length - 1, Math.floor(pct * BAND_COLORS.length))];
 }
 
-function schoolIcon(normalized: number | null): L.DivIcon {
-  const color = scoreColor(normalized);
-  return L.divIcon({
-    className: "",
-    html: `<div style="
-      width: 14px; height: 14px; border-radius: 50%;
-      background: ${color}; border: 2px solid #161b22;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.6);
-    "></div>`,
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
-    popupAnchor: [0, -10],
-  });
+const iconCache = new Map<string, L.DivIcon>();
+function schoolIcon(color: string): L.DivIcon {
+  let icon = iconCache.get(color);
+  if (!icon) {
+    icon = L.divIcon({
+      className: "",
+      html: `<div style="
+        width: 14px; height: 14px; border-radius: 50%;
+        background: ${color}; border: 2px solid #161b22;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.6);
+      "></div>`,
+      iconSize: [18, 18],
+      iconAnchor: [9, 9],
+      popupAnchor: [0, -10],
+    });
+    iconCache.set(color, icon);
+  }
+  return icon;
 }
 
 const userIcon = L.divIcon({
@@ -85,6 +104,15 @@ export function MapHome() {
     [yearSchools],
   );
 
+  const sortedScores = useMemo(
+    () =>
+      yearSchools
+        .map((s) => s.avgNormalized)
+        .filter((v): v is number => v != null)
+        .sort((a, b) => a - b),
+    [yearSchools],
+  );
+
   const schoolsWithoutCoords = useMemo(
     () => yearSchools.filter((s) => s.lat == null || s.lng == null),
     [yearSchools],
@@ -123,23 +151,11 @@ export function MapHome() {
   if (!index) return <p style={{ padding: 32 }}>Laddar...</p>;
 
   return (
-    <div style={{ position: "relative", height: "calc(100vh - 60px)" }}>
+    <div style={{ position: "relative", flex: 1, minHeight: 400 }}>
       {/* Search & controls overlay */}
-      <div
-        style={{
-          position: "absolute",
-          top: 12,
-          right: 12,
-          zIndex: 1000,
-          display: "flex",
-          gap: 8,
-          flexWrap: "wrap",
-          justifyContent: "flex-end",
-          pointerEvents: "none",
-        }}
-      >
+      <div className="map-controls">
         {/* Address search */}
-        <div style={{ position: "relative", pointerEvents: "auto" }}>
+        <div className="map-search">
           <input
             type="text"
             value={addressInput}
@@ -153,8 +169,7 @@ export function MapHome() {
               padding: "10px 14px",
               border: "1px solid #30363d",
               borderRadius: 8,
-              width: 320,
-              fontSize: 14,
+              fontSize: 16,
               background: "#161b22ee",
               color: "#e6edf3",
               boxShadow: "0 2px 8px rgba(0,0,0,0.4)",
@@ -213,7 +228,6 @@ export function MapHome() {
             background: "#161b22ee",
             color: "#e6edf3",
             boxShadow: "0 2px 8px rgba(0,0,0,0.4)",
-            pointerEvents: "auto",
             cursor: "pointer",
           }}
         >
@@ -236,23 +250,19 @@ export function MapHome() {
             boxShadow: "0 2px 8px rgba(0,0,0,0.4)",
             fontSize: 12,
             color: "#e6edf3",
-            pointerEvents: "auto",
           }}
         >
-          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#3fb950", display: "inline-block" }} />
-            Bra
+          <span style={{ display: "flex", alignItems: "center", gap: 6 }} title="Färg efter placering bland årets förskolor (femtedelar av snittbetyget)">
+            Lägre
+            <span style={{ display: "flex", gap: 2 }}>
+              {BAND_COLORS.map((c) => (
+                <span key={c} style={{ width: 10, height: 10, borderRadius: "50%", background: c, display: "inline-block" }} />
+              ))}
+            </span>
+            Högre
           </span>
           <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#d29922", display: "inline-block" }} />
-            Medel
-          </span>
-          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#f85149", display: "inline-block" }} />
-            Låg
-          </span>
-          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#484f58", display: "inline-block" }} />
+            <span style={{ width: 10, height: 10, borderRadius: "50%", background: NO_DATA_COLOR, display: "inline-block" }} />
             Ingen data
           </span>
         </div>
@@ -262,7 +272,7 @@ export function MapHome() {
       <MapContainer
         center={GOTHENBURG_CENTER}
         zoom={DEFAULT_ZOOM}
-        style={{ height: "100%", width: "100%" }}
+        style={{ position: "absolute", inset: 0 }}
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -274,7 +284,7 @@ export function MapHome() {
           <Marker
             key={s.id}
             position={[s.lat!, s.lng!]}
-            icon={schoolIcon(s.avgNormalized ?? null)}
+            icon={schoolIcon(percentileColor(s.avgNormalized ?? null, sortedScores))}
           >
             <Popup>
               <div style={{ minWidth: 180 }}>
@@ -321,12 +331,8 @@ export function MapHome() {
       {/* Nearby panel */}
       {showNearby && nearbySchools.length > 0 && (
         <div
+          className="map-panel"
           style={{
-            position: "absolute",
-            top: 60,
-            right: 12,
-            width: 320,
-            maxHeight: "calc(100% - 80px)",
             overflow: "auto",
             background: "#161b22ee",
             borderRadius: 8,
