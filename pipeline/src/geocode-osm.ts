@@ -39,7 +39,12 @@ async function fetchOsmKindergartens(): Promise<
   const res = await fetch("https://overpass-api.de/api/interpreter", {
     method: "POST",
     body: `data=${encodeURIComponent(overpassQuery)}`,
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    // Overpass rejects requests without an identifying User-Agent (HTTP 406)
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "User-Agent": "forskoleenkaten-gbg/0.1 (https://github.com/PalleKarlsson/forskoleenkaten-gbg)",
+      Accept: "application/json",
+    },
   });
 
   if (!res.ok) throw new Error(`Overpass API HTTP ${res.status}`);
