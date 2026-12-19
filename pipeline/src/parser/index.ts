@@ -14,6 +14,7 @@ import {
   parseDemographics,
   parseImportantQuestions,
   parseUnitMeans,
+  UNIT_AREA_NAMES_LPFO,
 } from "./charts.js";
 import { parseXlsFile } from "./xls.js";
 import { findOrCreateSchool } from "../school-helpers.js";
@@ -225,10 +226,16 @@ async function parseSinglePdf(reportId: number, pdfPath: string) {
   for (const um of unitMeans) {
     // Find or create question area
     let qaId: number | null = null;
-    for (const [areaName, order] of Object.entries(AREA_ORDER)) {
-      if (areaName.toLowerCase().startsWith(um.areaName.toLowerCase())) {
-        qaId = await getOrCreateQuestionArea(areaName, order);
-        break;
+    const lpfoIdx = UNIT_AREA_NAMES_LPFO.indexOf(um.areaName);
+    if (lpfoIdx >= 0) {
+      // Shared names (Helhetsomdöme) keep their legacy display_order
+      qaId = await getOrCreateQuestionArea(um.areaName, AREA_ORDER[um.areaName] ?? 10 + lpfoIdx);
+    } else {
+      for (const [areaName, order] of Object.entries(AREA_ORDER)) {
+        if (areaName.toLowerCase().startsWith(um.areaName.toLowerCase())) {
+          qaId = await getOrCreateQuestionArea(areaName, order);
+          break;
+        }
       }
     }
     if (qaId === null) continue;

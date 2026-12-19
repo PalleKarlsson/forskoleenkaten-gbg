@@ -643,6 +643,16 @@ export interface UnitMeanRow {
   meanValue: number | null;
 }
 
+/** Column order of the "Frågeområde per enhet" table in 2019+ PDFs. */
+export const UNIT_AREA_NAMES_LPFO = [
+  "Normer och värden",
+  "Värdegrund och uppdrag",
+  "Omsorg, utveckling och lärande",
+  "Barns inflytande och delaktighet",
+  "Förskola och hem",
+  "Helhetsomdöme",
+];
+
 export function parseUnitMeans(layoutText: string): UnitMeanRow[] {
   const results: UnitMeanRow[] = [];
   const lines = layoutText.split("\n");
@@ -660,17 +670,12 @@ export function parseUnitMeans(layoutText: string): UnitMeanRow[] {
     "Övergripande",
   ];
 
-  // Fixed column-to-area mapping for 2025 format (6 columns in fixed order)
-  // 2025 uses full area names across multiple header lines; we map by position
-  // to the same short names the caller (index.ts) uses for AREA_ORDER lookup.
-  const AREA_NAMES_2025 = [
-    "Trygghet",
-    "Utveckling",
-    "Inflytande",
-    "Relation",
-    "Helhet",
-    "Övergripande",
-  ];
+  // Fixed column-to-area mapping for the 2019+ format (6 columns in fixed order).
+  // The header wraps over several lines, so map by position. These are the
+  // läroplan-based areas printed in the PDF — they do NOT correspond 1:1 to the
+  // five legacy areas used for question means (two of them fold into
+  // "Utveckling och lärande"), so keep the PDF's own names.
+  const AREA_NAMES_2025 = UNIT_AREA_NAMES_LPFO;
 
   let headerLineIdx = -1;
   let columnPositions: Array<{ name: string; start: number }> = [];

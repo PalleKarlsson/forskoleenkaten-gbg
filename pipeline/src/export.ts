@@ -366,7 +366,7 @@ async function exportDetails() {
        FROM unit_means um
        JOIN question_areas qa ON qa.id = um.question_area_id
        WHERE um.pdf_report_id = $1
-       ORDER BY um.unit_name, qa.display_order`,
+       ORDER BY um.unit_name, um.id`,
       [report.id],
     );
 

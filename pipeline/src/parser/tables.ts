@@ -319,8 +319,12 @@ function parseMeanRows5Point(text: string): { rows: MeanRow[]; historicalYears: 
           meanGr = values[0] ?? null;
           meanGoteborg = values.length >= 2 ? (values[1] ?? null) : null;
           meanDistrict = values.length >= 3 ? (values[2] ?? null) : null;
-          meanSchool = values.length >= 4 ? (values[3] ?? null) : null;
-          // values[4..histStart-1] are unit columns (ignored)
+          // The report's own entity is the last column before the history block:
+          // values[3] for a school report, values[4] for a unit (avdelning) report,
+          // whose PDF shows the parent school in values[3]. Using values[3] for
+          // unit reports gave every unit its parent school's numbers.
+          const ownIdx = histStart - 1 >= 3 ? histStart - 1 : 3;
+          meanSchool = values.length > ownIdx ? (values[ownIdx] ?? null) : null;
           for (let j = 0; j < numHist; j++) {
             histMeans[String(historicalYears[j])] = values[histStart + j];
           }
