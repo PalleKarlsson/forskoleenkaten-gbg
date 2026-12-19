@@ -270,6 +270,10 @@ function parsePdfLinksFromHtml(
       const slugLower = decodedSchoolSlug.toLowerCase();
       if (filename.includes("(total)")) {
         reportType = "total";
+      } else if (baseLower.length >= 20 && slugLower.startsWith(baseLower)) {
+        // The site truncates long file names to ~32 chars:
+        // "Lennart Torstenssonsgatan 11 för_uppskalning.pdf" is the school's own report
+        reportType = "school";
       } else if (baseLower !== slugLower && !baseLower.startsWith(slugLower)) {
         reportType = "unit";
         unitName = baseName;

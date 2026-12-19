@@ -19,7 +19,8 @@
     "schema": "tsx src/schema-runner.ts",
     "test": "node --import tsx --test tests/parse.test.ts tests/normalize.test.ts",
     "typecheck": "tsc -p tsconfig.check.json",
-    "test:snapshot": "tsx tests/generate-snapshots.ts"
+    "test:snapshot": "tsx tests/generate-snapshots.ts",
+    "validate:export": "tsx src/validate-export.ts --pdf-sample=60"
   },
   "dependencies": {
     "cheerio": "^1.0.0",
