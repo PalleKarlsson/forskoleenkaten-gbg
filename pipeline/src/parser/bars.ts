@@ -139,6 +139,14 @@ export function legendMap(rects: Rect[], words: Word[]): Map<string, Category> |
   return null;
 }
 
+/** Category colours used by the report generator (2020–2023 and 2024+ templates). */
+const KNOWN_PALETTE = new Map<string, Category>([
+  ["92/35/0", "stronglyDisagree"], ["95/58/35", "disagree"], ["96/88/52", "neither"],
+  ["62/80/56", "agree"], ["39/71/29", "stronglyAgree"], ["65/65/65", "dontKnow"],
+  ["88/42/33", "stronglyDisagree"], ["94/71/27", "disagree"], ["100/100/20", "neither"],
+  ["70/90/30", "agree"], ["40/80/40", "stronglyAgree"], ["87/87/87", "dontKnow"],
+]);
+
 function normalizeQ(s: string): string {
   return cleanQuestionText(s).toLowerCase().replace(/[^a-zåäöé0-9]/g, "");
 }
@@ -155,7 +163,10 @@ export function sameQuestion(a: string, b: string): boolean {
 export function barsOnPage(pageSvg: string, pageHtml: string): BarRow[] {
   const rects = parseRects(pageSvg);
   const words = parseWords(pageHtml);
-  const legend = legendMap(rects, words);
+  // Some reports draw the legend as an image; fall back to the known palettes
+  // when the legend text is present (rows are still checked against labels).
+  const legend = legendMap(rects, words) ??
+    (/Instämmer inte alls/.test(words.map((w) => w.text).join(" ")) ? KNOWN_PALETTE : null);
   if (!legend) return [];
 
   const segs = rects.filter((r) => legend.has(r.color) && r.h >= 4 && r.h <= 60 && !(r.w < 9 && Math.abs(r.w - r.h) < 1));
