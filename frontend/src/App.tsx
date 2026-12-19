@@ -1,11 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, lazy, Suspense } from "react";
 import { HashRouter, Routes, Route, Link, useLocation } from "react-router-dom";
 import { trackPageView } from "./analytics.ts";
 import { About } from "./pages/About.tsx";
 import { Home } from "./pages/Home.tsx";
-import { SchoolDetail } from "./pages/SchoolDetail.tsx";
-import { Compare } from "./pages/Compare.tsx";
-import { ComparePicker } from "./pages/ComparePicker.tsx";
+
+// Chart-heavy pages (ECharts) are split out so the map loads fast.
+const SchoolDetail = lazy(() => import("./pages/SchoolDetail.tsx").then((m) => ({ default: m.SchoolDetail })));
+const Compare = lazy(() => import("./pages/Compare.tsx").then((m) => ({ default: m.Compare })));
+const ComparePicker = lazy(() => import("./pages/ComparePicker.tsx").then((m) => ({ default: m.ComparePicker })));
 import { MapHome } from "./pages/MapHome.tsx";
 
 function NavHeader() {
@@ -97,6 +99,7 @@ export function App() {
       <NavHeader />
       <DataNotice />
       <main style={{ flex: 1, position: "relative", minWidth: 0 }}>
+      <Suspense fallback={<p style={{ padding: 32, color: "#8b949e" }}>Laddar...</p>}>
       <Routes>
         <Route path="/" element={<MapHome />} />
         <Route path="/browse" element={<Home />} />
@@ -105,6 +108,7 @@ export function App() {
         <Route path="/compare" element={<Compare />} />
         <Route path="/om" element={<About />} />
       </Routes>
+      </Suspense>
       </main>
       </div>
     </HashRouter>

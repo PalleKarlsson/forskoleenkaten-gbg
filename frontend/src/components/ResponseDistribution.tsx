@@ -1,4 +1,4 @@
-import ReactECharts from "echarts-for-react";
+import ReactECharts from "./EChart.tsx";
 import type { ResponseEntry } from "../data/client.tsx";
 
 interface Props {

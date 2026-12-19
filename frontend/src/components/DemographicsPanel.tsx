@@ -1,4 +1,4 @@
-import ReactECharts from "echarts-for-react";
+import ReactECharts from "./EChart.tsx";
 
 interface Props {
   birthYearDistribution: Record<string, number> | null;
