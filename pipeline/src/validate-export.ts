@@ -171,7 +171,9 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
       if (vm.size <= 1) continue;
       const sorted = [...vm.entries()].sort((a, b) => b[1].length - a[1].length);
       const [mode, modeIds] = sorted[0];
-      const others = sorted.slice(1).filter(([v]) => Math.abs(v - mode) > 0.011);
+      // 2019+ values have two decimals, older ones one: allow last-digit rounding
+      const tol = Number(k.slice(0, 4)) < 2019 ? 0.11 : 0.011;
+      const others = sorted.slice(1).filter(([v]) => Math.abs(v - mode) > tol);
       if (others.length === 0) continue;
       const n = others.reduce((a, [, ids]) => a + ids.length, 0);
       inconsistent++;
