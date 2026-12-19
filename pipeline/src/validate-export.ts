@@ -42,7 +42,10 @@ interface Resp { question: string; stronglyAgree: number | null; agree: number |
 interface Detail {
   id: number; schoolId: number; schoolName: string; areaName: string; year: number; reportType: string; unitName: string | null; pdfUrl: string;
   scale?: string | { min: number; max: number };
-  metadata: { responseRate: number | null; respondents: number | null; totalInvited: number | null } | null;
+  metadata: {
+    responseRate: number | null; respondents: number | null; totalInvited: number | null;
+    birthYearDistribution?: Record<string, number> | null; childGenderDistribution?: Record<string, number> | null; parentGenderDistribution?: Record<string, number> | null;
+  } | null;
   means: Mean[]; responses: Resp[]; genderSplit: { question: string; total: number | null; flicka: number | null; pojke: number | null }[];
   importantQuestions: { question: string; rank: number; pct: number | null }[];
   unitMeans: { unit: string; area: string; mean: number | null }[];
@@ -140,6 +143,11 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
       if (vals.some((v) => v < 0 || v > 100)) add({ check: "B", sev: "error", msg: `response pct out of range: "${r.question.slice(0, 60)}"`, year: d.year, reportId: d.id, school: d.schoolName });
       const sum = vals.reduce((a, b) => a + b, 0);
       if (vals.length && (sum < 85 || sum > 104)) add({ check: "B", sev: "warn", msg: `response pcts sum to ${sum}: "${r.question.slice(0, 60)}"`, year: d.year, reportId: d.id, school: d.schoolName });
+    }
+    for (const [name, dist] of Object.entries({ födelseår: md?.birthYearDistribution, barnetsKön: md?.childGenderDistribution, svarandensKön: md?.parentGenderDistribution })) {
+      if (!dist || Object.keys(dist).length === 0) continue;
+      const sum = Object.values(dist).reduce((a, b) => a + b, 0);
+      if (sum < 95 || sum > 105) add({ check: "B", sev: "warn", msg: `${name} sums to ${sum}: ${JSON.stringify(dist)}`, year: d.year, reportId: d.id, school: d.schoolName });
     }
     for (const g of d.genderSplit) for (const v of [g.total, g.flicka, g.pojke]) if (v != null && (v < 0 || v > 100)) add({ check: "B", sev: "error", msg: `gender pct ${v}: "${g.question.slice(0, 60)}"`, year: d.year, reportId: d.id, school: d.schoolName });
     const ranks = d.importantQuestions.map((q) => q.rank);
@@ -363,6 +371,14 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
     }
   }
   stats["I.gaps"] = gaps;
+  const cov: Record<number, { reports: number; distRows: number; means: number; genderRows: number; demographics: number }> = {};
+  for (const d of reports) {
+    if (d.year < 2020) continue;
+    const c = (cov[d.year] ??= { reports: 0, distRows: 0, means: 0, genderRows: 0, demographics: 0 });
+    c.reports++; c.means += d.means.length; c.distRows += d.responses.length; c.genderRows += d.genderSplit.length;
+    if (d.metadata?.birthYearDistribution && Object.keys(d.metadata.birthYearDistribution).length) c.demographics++;
+  }
+  stats["I.coverage2020+"] = JSON.stringify(Object.fromEntries(Object.entries(cov).map(([y, c]) => [y, `dist ${(c.distRows / c.means * 100).toFixed(0)}% gender ${(c.genderRows / c.means * 100).toFixed(0)}% demo ${(c.demographics / c.reports * 100).toFixed(0)}%`])));
   for (const d of reports) if (d.means.length === 0) add({ check: "I", sev: "warn", msg: "report has no means", year: d.year, reportId: d.id, school: d.schoolName });
 }
 
