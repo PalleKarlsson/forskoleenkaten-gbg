@@ -93,7 +93,7 @@ function DataNotice() {
 
 export function App() {
   return (
-    <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <HashRouter>
       <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
       <PageViewTracker />
       <NavHeader />
