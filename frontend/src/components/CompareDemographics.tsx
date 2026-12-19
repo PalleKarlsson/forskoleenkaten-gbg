@@ -78,7 +78,7 @@ export function CompareDemographics({ schools, colorMap }: Props) {
           </h4>
           <ReactECharts
             option={option}
-            theme="dark"
+           
             style={{ height: Math.max(120, schools.length * 50 + 40) }}
           />
         </div>

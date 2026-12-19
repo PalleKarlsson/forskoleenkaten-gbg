@@ -111,8 +111,12 @@ export function CompareTrendChart({ schools, colorMap }: Props) {
     },
     yAxis: {
       type: "value",
-      min: 1,
-      max: 5,
+      // Zoom to the data (scores cluster between ~3.5 and 5) instead of 1–5
+      min: (v: { min: number }) => Math.max(1, Math.floor((v.min - 0.2) * 2) / 2),
+      max: (v: { max: number }) => (v.max > 5 ? 7 : 5),
+      interval: 0.5,
+      splitLine: { lineStyle: { color: "var(--border-subtle)" } },
+      axisLabel: { color: "var(--muted)", formatter: (x: number) => x.toFixed(1) },
     },
     series: schoolSeries
       .filter((s) => visibleSchools.has(s.id))
@@ -195,7 +199,7 @@ export function CompareTrendChart({ schools, colorMap }: Props) {
       <ReactECharts
         option={option}
         notMerge={true}
-        theme="dark"
+       
         style={{ height: 350 }}
       />
     </div>

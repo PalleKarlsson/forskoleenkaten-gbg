@@ -140,7 +140,7 @@ export function CompareDeviation({ schools, colorMap }: Props) {
       </div>
       <ReactECharts
         option={option}
-        theme="dark"
+       
         style={{ height }}
       />
     </div>

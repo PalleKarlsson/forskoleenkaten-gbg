@@ -56,7 +56,7 @@ function HorizontalBar({
 
   const height = Math.max(120, categories.length * 36 + 60);
 
-  return <ReactECharts option={option} theme="dark" style={{ height, flex: 1, minWidth: 280 }} />;
+  return <ReactECharts option={option} style={{ height, flex: 1, minWidth: 280 }} />;
 }
 
 export function DemographicsPanel({

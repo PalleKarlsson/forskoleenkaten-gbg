@@ -175,7 +175,7 @@ function AreaChart({ group, showGender }: { group: AreaGroup; showGender: boolea
   return (
     <div style={{ marginBottom: 24 }}>
       <h4 style={{ fontSize: 14, color: "var(--muted)", margin: "0 0 4px" }}>{group.area}</h4>
-      <ReactECharts option={option} notMerge={true} theme="dark" style={{ height }} />
+      <ReactECharts option={option} notMerge={true} style={{ height }} />
     </div>
   );
 }

@@ -1,4 +1,5 @@
-import { useEffect, lazy, Suspense } from "react";
+import { Component, useEffect, lazy, Suspense } from "react";
+import type { ReactNode } from "react";
 import { HashRouter, Routes, Route, Link, useLocation } from "react-router-dom";
 import { trackPageView } from "./analytics.ts";
 import { setTheme, useTheme } from "./theme.ts";
@@ -107,8 +108,50 @@ function PageViewTracker() {
   const { pathname } = useLocation();
   useEffect(() => {
     trackPageView(pathname);
+    window.scrollTo(0, 0); // new page starts at the top (HashRouter doesn't restore)
   }, [pathname]);
   return null;
+}
+
+/** Keeps a crash in one page from blanking the whole site. */
+class ErrorBoundary extends Component<{ children: ReactNode; resetKey: string }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidUpdate(prev: { resetKey: string }) {
+    if (prev.resetKey !== this.props.resetKey && this.state.failed) this.setState({ failed: false });
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="page" style={{ textAlign: "center", paddingTop: 64 }}>
+        <h2>Något gick fel</h2>
+        <p style={{ color: "var(--muted)" }}>Sidan kunde inte visas. Prova att ladda om, eller gå tillbaka till kartan.</p>
+        <p>
+          <Link to="/" className="btn">Till kartan</Link>
+        </p>
+      </div>
+    );
+  }
+}
+
+function RoutedContent() {
+  const { pathname } = useLocation();
+  return (
+    <ErrorBoundary resetKey={pathname}>
+      <Suspense fallback={<p className="page" style={{ color: "var(--muted)" }}>Laddar…</p>}>
+        <Routes>
+          <Route path="/" element={<MapHome />} />
+          <Route path="/browse" element={<Home />} />
+          <Route path="/school/:id" element={<SchoolDetail />} />
+          <Route path="/compare/build" element={<ComparePicker />} />
+          <Route path="/compare" element={<Compare />} />
+          <Route path="/om" element={<About />} />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
+  );
 }
 
 function DataNotice() {
@@ -134,16 +177,7 @@ export function App() {
       <NavHeader />
       <DataNotice />
       <main style={{ flex: 1, position: "relative", minWidth: 0 }}>
-      <Suspense fallback={<p style={{ padding: 32, color: "var(--muted)" }}>Laddar...</p>}>
-      <Routes>
-        <Route path="/" element={<MapHome />} />
-        <Route path="/browse" element={<Home />} />
-        <Route path="/school/:id" element={<SchoolDetail />} />
-        <Route path="/compare/build" element={<ComparePicker />} />
-        <Route path="/compare" element={<Compare />} />
-        <Route path="/om" element={<About />} />
-      </Routes>
-      </Suspense>
+        <RoutedContent />
       </main>
       </div>
     </HashRouter>

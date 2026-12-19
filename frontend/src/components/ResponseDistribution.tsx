@@ -6,11 +6,11 @@ interface Props {
 }
 
 const COLORS = {
-  stronglyAgree: "#2e7d32",
-  agree: "#66bb6a",
-  neither: "#ffd54f",
-  disagree: "#ef5350",
-  stronglyDisagree: "#c62828",
+  stronglyAgree: "#2f7d4f",
+  agree: "#8cc26d",
+  neither: "#e6c45c",
+  disagree: "#e3825a",
+  stronglyDisagree: "#b4412c",
   dontKnow: "var(--faint)",
 };
 
@@ -27,12 +27,12 @@ export function ResponseDistribution({ responses }: Props) {
     },
     legend: {
       data: [
-        "Stämmer helt",
-        "Stämmer ganska bra",
+        "Instämmer helt",
+        "Instämmer",
         "Varken eller",
-        "Stämmer ganska dåligt",
-        "Stämmer inte alls",
-        "Vet ej",
+        "Instämmer inte",
+        "Instämmer inte alls",
+        "Vet inte",
       ],
       bottom: 0,
       textStyle: { fontSize: 11 },
@@ -61,14 +61,14 @@ export function ResponseDistribution({ responses }: Props) {
     },
     series: [
       {
-        name: "Stämmer helt",
+        name: "Instämmer helt",
         type: "bar",
         stack: "total",
         color: COLORS.stronglyAgree,
         data: responses.map((r) => r.stronglyAgree),
       },
       {
-        name: "Stämmer ganska bra",
+        name: "Instämmer",
         type: "bar",
         stack: "total",
         color: COLORS.agree,
@@ -82,21 +82,21 @@ export function ResponseDistribution({ responses }: Props) {
         data: responses.map((r) => r.neither),
       },
       {
-        name: "Stämmer ganska dåligt",
+        name: "Instämmer inte",
         type: "bar",
         stack: "total",
         color: COLORS.disagree,
         data: responses.map((r) => r.disagree),
       },
       {
-        name: "Stämmer inte alls",
+        name: "Instämmer inte alls",
         type: "bar",
         stack: "total",
         color: COLORS.stronglyDisagree,
         data: responses.map((r) => r.stronglyDisagree),
       },
       {
-        name: "Vet ej",
+        name: "Vet inte",
         type: "bar",
         stack: "total",
         color: COLORS.dontKnow,
@@ -107,5 +107,5 @@ export function ResponseDistribution({ responses }: Props) {
 
   const height = Math.max(300, responses.length * 50 + 100);
 
-  return <ReactECharts option={option} theme="dark" style={{ height }} />;
+  return <ReactECharts option={option} style={{ height }} />;
 }

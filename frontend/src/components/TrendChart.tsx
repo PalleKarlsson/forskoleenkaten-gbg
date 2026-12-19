@@ -76,11 +76,15 @@ export function TrendChart({ means, currentYear, visibleAreas }: Props) {
     },
     yAxis: {
       type: "value",
-      min: 1,
-      max: 5,
+      // Zoom to the data (scores cluster between ~3.5 and 5) instead of 1–5
+      min: (v: { min: number }) => Math.max(1, Math.floor((v.min - 0.2) * 2) / 2),
+      max: (v: { max: number }) => (v.max > 5 ? 7 : 5),
+      interval: 0.5,
+      splitLine: { lineStyle: { color: "var(--border-subtle)" } },
+      axisLabel: { color: "var(--muted)", formatter: (x: number) => x.toFixed(1) },
     },
     series,
   };
 
-  return <ReactECharts option={option} notMerge={true} theme="dark" style={{ height: 350 }} />;
+  return <ReactECharts option={option} notMerge={true} style={{ height: 350 }} />;
 }

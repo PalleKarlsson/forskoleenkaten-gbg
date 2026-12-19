@@ -8,21 +8,21 @@ interface Props {
 }
 
 const COLORS = {
-  stronglyAgree: "#2e7d32",
-  agree: "#66bb6a",
-  neither: "#ffd54f",
-  disagree: "#ef5350",
-  stronglyDisagree: "#c62828",
+  stronglyAgree: "#2f7d4f",
+  agree: "#8cc26d",
+  neither: "#e6c45c",
+  disagree: "#e3825a",
+  stronglyDisagree: "#b4412c",
   dontKnow: "var(--faint)",
 };
 
 const RESPONSE_KEYS = [
-  { key: "stronglyAgree" as const, label: "Stämmer helt", color: COLORS.stronglyAgree },
-  { key: "agree" as const, label: "Stämmer ganska bra", color: COLORS.agree },
+  { key: "stronglyAgree" as const, label: "Instämmer helt", color: COLORS.stronglyAgree },
+  { key: "agree" as const, label: "Instämmer", color: COLORS.agree },
   { key: "neither" as const, label: "Varken eller", color: COLORS.neither },
-  { key: "disagree" as const, label: "Stämmer ganska dåligt", color: COLORS.disagree },
-  { key: "stronglyDisagree" as const, label: "Stämmer inte alls", color: COLORS.stronglyDisagree },
-  { key: "dontKnow" as const, label: "Vet ej", color: COLORS.dontKnow },
+  { key: "disagree" as const, label: "Instämmer inte", color: COLORS.disagree },
+  { key: "stronglyDisagree" as const, label: "Instämmer inte alls", color: COLORS.stronglyDisagree },
+  { key: "dontKnow" as const, label: "Vet inte", color: COLORS.dontKnow },
 ];
 
 /** Build a question → area map from means */
@@ -168,7 +168,7 @@ export function CompareResponseDist({ schools }: Props) {
 
       <ReactECharts
         option={option}
-        theme="dark"
+       
         style={{ height }}
       />
     </div>

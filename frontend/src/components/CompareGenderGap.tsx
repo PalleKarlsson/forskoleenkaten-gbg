@@ -129,7 +129,7 @@ export function CompareGenderGap({ schools, colorMap }: Props) {
       <p style={{ color: "var(--muted)", fontSize: 12, margin: "0 0 8px" }}>
         Positiv = flicka högre andel positiva svar, negativ = pojke högre
       </p>
-      <ReactECharts option={option} theme="dark" style={{ height }} />
+      <ReactECharts option={option} style={{ height }} />
       {schoolsWithout.length > 0 && (
         <p style={{ color: "var(--muted)", fontSize: 12, marginTop: 8 }}>
           Saknar könsdata:{" "}

@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from "react";
 import { useParams, Link } from "react-router-dom";
-import { loadSchoolDetail } from "../data/client.ts";
+import { loadIndex, loadSchoolDetail } from "../data/client.ts";
+import type { Index } from "../data/client.ts";
+import { percentileColor, percentileRank } from "../utils/score.ts";
 import type { SchoolDetail as SchoolDetailType, MeanEntry, UnitMeanEntry } from "../data/client.ts";
 import { ResponseDistribution } from "../components/ResponseDistribution.tsx";
 import { TrendChart } from "../components/TrendChart.tsx";
@@ -46,16 +48,6 @@ export function SchoolDetail() {
       });
   }, [id]);
 
-  if (error) {
-    return (
-      <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0" }}>
-        <Link to="/browse" style={{ color: "var(--accent)", textDecoration: "none" }}>&larr; Tillbaka</Link>
-        <h2>Fel</h2>
-        <p style={{ color: "var(--danger)" }}>{error}</p>
-      </div>
-    );
-  }
-
   const areaNames = useMemo(() => {
     if (!detail) return [];
     const seen = new Set<string>();
@@ -77,7 +69,45 @@ export function SchoolDetail() {
     }
   }, [areaNames, visibleAreas]);
 
-  if (!detail) return <p style={{ padding: 16 }}>Laddar...</p>;
+  // Same school in other years, and this report's standing among the year's schools
+  const [index, setIndex] = useState<Index | null>(null);
+  useEffect(() => {
+    loadIndex().then(setIndex).catch(() => {});
+  }, []);
+
+  const otherYears = useMemo(() => {
+    if (!index || !detail) return [];
+    return index.schools
+      .filter((s) => s.id === detail.schoolId && s.reportId)
+      .map((s) => ({ year: s.year, reportId: s.reportId! }))
+      .sort((a, b) => b.year - a.year);
+  }, [index, detail]);
+
+  const standing = useMemo(() => {
+    if (!index || !detail || detail.unitName) return null;
+    const me = index.schools.find((s) => s.id === detail.schoolId && s.year === detail.year);
+    if (!me || me.avgMean == null || me.avgNormalized == null) return null;
+    const sorted = index.schools
+      .filter((s) => s.year === detail.year && s.avgNormalized != null)
+      .map((s) => s.avgNormalized!)
+      .sort((a, b) => a - b);
+    const pct = percentileRank(me.avgNormalized, sorted);
+    return pct == null ? null : { mean: me.avgMean, pct, color: percentileColor(me.avgNormalized, sorted) };
+  }, [index, detail]);
+
+  if (error) {
+    return (
+      <div className="page">
+        <Link to="/browse" className="back-link">
+          <span aria-hidden="true">←</span> Alla förskolor
+        </Link>
+        <h2>Kunde inte ladda rapporten</h2>
+        <p style={{ color: "var(--danger)" }}>{error}</p>
+      </div>
+    );
+  }
+
+  if (!detail) return <p className="page" style={{ color: "var(--muted)" }}>Laddar…</p>;
 
   const toggleArea = (area: string) => {
     setVisibleAreas((prev) => {
@@ -88,122 +118,101 @@ export function SchoolDetail() {
     });
   };
 
+  // Stable pill order: whole school first, then avdelningar alphabetically
+  const reportPills = [
+    { reportId: detail.id, label: detail.unitName || "Hela förskolan", isUnit: !!detail.unitName },
+    ...(detail.relatedReports ?? []).map((r) => ({ reportId: r.reportId, label: r.unitName || "Hela förskolan", isUnit: !!r.unitName })),
+  ].sort((x, y) => (x.isUnit === y.isUnit ? x.label.localeCompare(y.label, "sv") : x.isUnit ? 1 : -1));
+
   return (
-    <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0" }}>
-      <Link to="/browse" style={{ color: "var(--accent)", textDecoration: "none" }}>
-        &larr; Tillbaka
+    <div className="page detail">
+      <Link to="/browse" className="back-link">
+        <span aria-hidden="true">←</span> Alla förskolor
       </Link>
 
-      <div style={{ marginTop: 16 }}>
-        <h2 style={{ margin: "0 0 4px" }}>{detail.schoolName}</h2>
-        <p style={{ color: "var(--muted)", margin: "0 0 4px" }}>
+      <header className="detail-hero fade-in">
+        <div className="eyebrow">
           {detail.areaName} · {detail.year}
-          {detail.unitName && ` · ${detail.unitName}`}
-          {detail.reportType !== "school" && ` (${detail.reportType})`}
-        </p>
-        {detail.pdfUrl && (
-          <p style={{ margin: "0 0 16px" }}>
-            <a
-              href={detail.pdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: "var(--accent)", fontSize: 13 }}
-            >
-              Visa original-PDF
-            </a>
+        </div>
+        <h2>
+          {detail.unitName ? (
+            <>
+              {detail.unitName} <span className="detail-hero__of">på {detail.schoolName}</span>
+            </>
+          ) : (
+            detail.schoolName
+          )}
+        </h2>
+
+        {standing && (
+          <p className="detail-standing">
+            <span className="school-dot school-dot--inline" style={{ background: standing.color }} />
+            <span>
+              Snitt <strong>{standing.mean.toFixed(2)}</strong> av 5 – högre än{" "}
+              <strong>{Math.round(standing.pct * 100)} %</strong> av förskolorna i Göteborg {detail.year}
+            </span>
           </p>
         )}
 
-        {detail.relatedReports && detail.relatedReports.length > 0 && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 16 }}>
-            <Link
-              to={`/school/${detail.id}`}
-              style={{
-                padding: "4px 12px",
-                borderRadius: 16,
-                fontSize: 13,
-                textDecoration: "none",
-                background: "var(--accent)",
-                color: "var(--bg)",
-                fontWeight: 600,
-              }}
-            >
-              {detail.unitName || "Totalt"}
-            </Link>
-            {detail.relatedReports.map((r) => (
+        {otherYears.length > 1 && (
+          <div className="chip-row detail-years" role="group" aria-label="Andra år">
+            {otherYears.map((y) => (
               <Link
-                key={r.reportId}
-                to={`/school/${r.reportId}`}
-                style={{
-                  padding: "4px 12px",
-                  borderRadius: 16,
-                  fontSize: 13,
-                  textDecoration: "none",
-                  border: "1px solid var(--border)",
-                  background: "var(--surface)",
-                  color: "var(--text)",
-                  transition: "border-color 0.15s",
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--accent)")}
-                onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
+                key={y.year}
+                to={`/school/${y.reportId}`}
+                className={`chip${y.year === detail.year ? " chip--active" : ""}`}
+                aria-current={y.year === detail.year ? "page" : undefined}
               >
-                {r.unitName || r.schoolName}
+                {y.year}
               </Link>
             ))}
           </div>
         )}
 
-        {detail.metadata && (
-          <div
-            style={{
-              display: "flex",
-              gap: 24,
-              marginBottom: 24,
-              flexWrap: "wrap",
-            }}
-          >
-            {detail.metadata.responseRate !== null && (
-              <Stat
-                label="Svarsfrekvens"
-                value={`${detail.metadata.responseRate}%`}
-              />
+        <div className="detail-meta">
+          {detail.metadata && (
+            <div className="stat-row">
+              {detail.metadata.responseRate !== null && <Stat label="Svarsfrekvens" value={`${detail.metadata.responseRate} %`} />}
+              {detail.metadata.respondents !== null && <Stat label="Antal svar" value={String(detail.metadata.respondents)} />}
+              {detail.metadata.totalInvited !== null && <Stat label="Inbjudna" value={String(detail.metadata.totalInvited)} />}
+            </div>
+          )}
+          <div className="detail-actions">
+            {reportId && (
+              <Link to={`/compare/build?from=${reportId}`} className="btn">
+                Jämför med andra förskolor
+              </Link>
             )}
-            {detail.metadata.respondents !== null && (
-              <Stat label="Antal svar" value={String(detail.metadata.respondents)} />
-            )}
-            {detail.metadata.totalInvited !== null && (
-              <Stat
-                label="Inbjudna"
-                value={String(detail.metadata.totalInvited)}
-              />
+            {detail.pdfUrl && (
+              <a href={detail.pdfUrl} target="_blank" rel="noopener noreferrer" className="btn btn--ghost">
+                Originalrapport (PDF) ↗
+              </a>
             )}
           </div>
-        )}
+        </div>
 
-        {/* Compare link */}
-        {reportId && (
-          <div style={{ marginBottom: 16 }}>
-            <Link
-              to={`/compare/build?from=${reportId}`}
-              style={{
-                display: "inline-block",
-                padding: "6px 14px",
-                background: "transparent",
-                border: "1px solid var(--accent)",
-                color: "var(--accent)",
-                borderRadius: 6,
-                fontSize: 13,
-                textDecoration: "none",
-                transition: "background 0.15s",
-              }}
-            >
-              Jämför med andra förskolor
-            </Link>
+        {reportPills.length > 1 && (
+          <div className="detail-units">
+            <span className="detail-units__label">Visa resultat för</span>
+            <div className="chip-row">
+              {reportPills.map((r) => (
+                <Link
+                  key={r.reportId}
+                  to={`/school/${r.reportId}`}
+                  className={`chip chip--small${r.reportId === detail.id ? " chip--active" : ""}`}
+                  aria-current={r.reportId === detail.id ? "page" : undefined}
+                >
+                  {r.label}
+                </Link>
+              ))}
+            </div>
           </div>
         )}
+      </header>
 
+      <div style={{ marginTop: 8 }}>
         {detail.means.length > 0 && (
-          <Section title="Områdesmedelvärden vs Göteborg">
+          <Section title="Frågeområden jämfört med Göteborg">
             <AreaScoreCards means={detail.means} />
           </Section>
         )}
@@ -295,35 +304,18 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div style={{ marginBottom: 32 }}>
-      <h3
-        style={{
-          fontSize: 18,
-          marginBottom: 12,
-          paddingBottom: 8,
-          borderBottom: "1px solid var(--border)",
-        }}
-      >
-        {title}
-      </h3>
+    <section className="card detail-section">
+      <h3>{title}</h3>
       {children}
-    </div>
+    </section>
   );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div
-      style={{
-        background: "var(--surface)",
-        border: "1px solid var(--border)",
-        padding: "12px 20px",
-        borderRadius: 8,
-        textAlign: "center",
-      }}
-    >
-      <div style={{ fontSize: 24, fontWeight: 600, color: "var(--text)" }}>{value}</div>
-      <div style={{ fontSize: 12, color: "var(--muted)" }}>{label}</div>
+    <div className="stat">
+      <div className="stat__value">{value}</div>
+      <div className="stat__label">{label}</div>
     </div>
   );
 }
@@ -408,34 +400,24 @@ function AreaScoreCards({ means }: { means: MeanEntry[] }) {
     });
   }, [means]);
 
+  // Scale 3–5 (where nearly all schools are); markers clamp at the ends
+  const pos = (v: number) => `${Math.max(0, Math.min(100, ((v - 3) / 2) * 100))}%`;
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+    <div className="area-cards">
       {areas.map((a) => (
-        <div
-          key={a.name}
-          style={{
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            borderRadius: 8,
-            padding: "12px 20px",
-            minWidth: 160,
-            flex: "1 1 160px",
-          }}
-        >
-          <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4 }}>{a.name}</div>
-          <div style={{ fontSize: 28, fontWeight: 700, color: "var(--text)" }}>
-            {a.schoolAvg !== null ? a.schoolAvg.toFixed(2) : "—"}
-          </div>
+        <div key={a.name} className="area-card">
+          <div className="area-card__name">{a.name}</div>
+          <div className="area-card__value">{a.schoolAvg !== null ? a.schoolAvg.toFixed(2) : "—"}</div>
           {a.delta !== null && (
-            <div
-              style={{
-                fontSize: 14,
-                fontWeight: 600,
-                color: a.delta >= 0 ? "var(--good)" : "var(--danger)",
-                marginTop: 2,
-              }}
-            >
-              {a.delta >= 0 ? "+" : ""}{a.delta.toFixed(2)} vs Göteborg
+            <div className={`area-card__delta ${a.delta >= 0 ? "pos" : "neg"}`}>
+              {a.delta >= 0 ? "+" : "−"}
+              {Math.abs(a.delta).toFixed(2)} mot Göteborg
+            </div>
+          )}
+          {a.schoolAvg !== null && a.delta !== null && (
+            <div className="area-card__scale" aria-hidden="true">
+              <span className="area-card__gbg" style={{ left: pos(a.schoolAvg - a.delta) }} title="Göteborg" />
+              <span className={`area-card__me ${a.delta >= 0 ? "pos" : "neg"}`} style={{ left: pos(a.schoolAvg) }} />
             </div>
           )}
         </div>

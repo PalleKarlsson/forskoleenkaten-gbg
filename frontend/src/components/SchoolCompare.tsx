@@ -63,5 +63,5 @@ export function SchoolCompare({ schools, colorMap }: Props) {
     })),
   };
 
-  return <ReactECharts option={option} theme="dark" style={{ height: 350 }} />;
+  return <ReactECharts option={option} style={{ height: 350 }} />;
 }
