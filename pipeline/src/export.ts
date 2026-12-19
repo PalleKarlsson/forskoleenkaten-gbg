@@ -28,6 +28,11 @@ async function writeJson(path: string, data: unknown) {
   await writeFile(path, JSON.stringify(data));
 }
 
+function positiveShare(r: { pct_agree?: number | null; pct_strongly_agree?: number | null } | undefined): number | null {
+  if (!r || (r.pct_agree == null && r.pct_strongly_agree == null)) return null;
+  return Math.round((r.pct_agree ?? 0) + (r.pct_strongly_agree ?? 0));
+}
+
 /** Export index.json — all years, areas, schools */
 async function exportIndex() {
   const years = await query(
@@ -415,7 +420,9 @@ async function exportDetails() {
       })),
       genderSplit: gender.rows.map((g) => ({
         question: g.question,
-        total: g.pct_total,
+        // 2026 charts only show Flicka/Pojke; "andel positiva" = Instämmer + Instämmer helt
+        // (share of all answers incl. Vet inte), which matches the printed totals of 2024–2025.
+        total: g.pct_total ?? positiveShare(responses.rows.find((r) => r.question === g.question)),
         flicka: g.pct_flicka,
         pojke: g.pct_pojke,
       })),

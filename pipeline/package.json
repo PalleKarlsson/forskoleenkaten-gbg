@@ -21,7 +21,7 @@
     "typecheck": "tsc -p tsconfig.check.json",
     "test:snapshot": "tsx tests/generate-snapshots.ts",
     "validate:export": "tsx src/validate-export.ts --pdf-sample=60",
-    "backfill:distributions": "tsx src/backfill-distributions.ts"
+    "backfill:geometry": "tsx src/backfill-geometry.ts"
   },
   "dependencies": {
     "cheerio": "^1.0.0",

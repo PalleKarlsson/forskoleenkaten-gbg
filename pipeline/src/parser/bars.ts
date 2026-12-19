@@ -208,24 +208,209 @@ export function barsOnPage(pageSvg: string, pageHtml: string): BarRow[] {
   return out;
 }
 
-/** Extract all geometry-verified response distribution rows from a PDF. */
-export function extractResponseBars(pdfPath: string): BarRow[] {
+export interface PdfPage { svg: string; html: string }
+
+/** Render every page once: vector shapes (pdftocairo SVG) + word boxes (pdftotext -bbox). */
+export function loadPdfGeometry(pdfPath: string): PdfPage[] {
   const dir = mkdtempSync(join(tmpdir(), "bars-"));
   try {
     const svgPath = join(dir, "doc.svg");
     execFileSync("pdftocairo", ["-svg", pdfPath, svgPath], { stdio: "ignore" });
     const svg = readFileSync(svgPath, "utf8");
-    const html = execFileSync("pdftotext", ["-bbox", pdfPath, "-"], { encoding: "utf8", maxBuffer: 64 << 20 });
+    const html = execFileSync("pdftotext", ["-bbox", pdfPath, "-"], { encoding: "utf8", maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] });
     const svgPages = svg.split(/<page\b[^>]*>/).slice(1);
     const htmlPages = html.split(/<page\b[^>]*>/).slice(1);
-    const out: BarRow[] = [];
-    for (let i = 0; i < Math.min(svgPages.length, htmlPages.length); i++) out.push(...barsOnPage(svgPages[i], htmlPages[i]));
-    return out;
+    return svgPages.slice(0, htmlPages.length).map((svg, i) => ({ svg, html: htmlPages[i] }));
   } catch {
     return [];
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** Extract all geometry-verified response distribution rows. */
+export function extractResponseBars(pdf: string | PdfPage[]): BarRow[] {
+  const pages = typeof pdf === "string" ? loadPdfGeometry(pdf) : pdf;
+  return pages.flatMap((p) => barsOnPage(p.svg, p.html));
+}
+
+// ── Gender split ("Könsuppdelad andel positiva") ──
+
+export interface GenderBarRow {
+  questionText: string;
+  total: number | null;
+  flicka: number | null;
+  pojke: number | null;
+}
+
+type Series = "total" | "flicka" | "pojke";
+
+function seriesLegend(rects: Rect[], words: Word[]): Map<string, Series> | null {
+  const markers = rects.filter((r) => r.w >= 1.5 && r.w <= 9 && r.h >= 1.5 && r.h <= 9 && Math.abs(r.w - r.h) < 1);
+  const map = new Map<string, Series>();
+  for (const m of markers) {
+    const next = words
+      .filter((w) => Math.abs(w.cy - m.cy) < 4 && w.x0 >= m.x + m.w - 1 && w.x0 <= m.x + m.w + 15)
+      .sort((a, b) => a.x0 - b.x0)[0];
+    if (!next) continue;
+    const t = next.text.toLowerCase();
+    if (t.startsWith("flick")) map.set(m.color, "flicka");
+    else if (t.startsWith("pojk")) map.set(m.color, "pojke");
+    else if (t.startsWith("total")) map.set(m.color, "total");
+  }
+  const series = new Set(map.values());
+  // 2024+: Totalt/Flicka/Pojke (2026: Flicka/Pojke); 2020–2023: Total only
+  return (series.has("flicka") && series.has("pojke")) || series.has("total") ? map : null;
+}
+
+function genderOnPage(pageSvg: string, pageHtml: string): GenderBarRow[] {
+  const rects = parseRects(pageSvg);
+  const words = parseWords(pageHtml);
+  const legend = seriesLegend(rects, words);
+  if (!legend) return [];
+  // Axis: "0%" … "100%" tick labels on one line
+  const ticks = words.filter((w) => /^\d{1,3}%$/.test(w.text));
+  const zero = ticks.filter((w) => w.text === "0%");
+  const hundred = ticks.filter((w) => w.text === "100%");
+  let axis: { x0: number; x100: number; cy: number } | null = null;
+  for (const z of zero) {
+    const h = hundred.find((w) => Math.abs(w.cy - z.cy) < 2 && w.x0 > z.x1);
+    if (h) { axis = { x0: (z.x0 + z.x1) / 2, x100: (h.x0 + h.x1) / 2, cy: z.cy }; break; }
+  }
+  if (!axis) return [];
+  const scale = (axis.x100 - axis.x0) / 100;
+  const bars = rects
+    .filter((r) => legend.has(r.color) && r.h >= 4 && r.h <= 40 && Math.abs(r.x - axis!.x0) < 3)
+    .sort((a, b) => a.cy - b.cy);
+  if (bars.length === 0) return [];
+  // Group consecutive bars into questions: a group ends when a series repeats
+  const groups: Rect[][] = [];
+  for (const b of bars) {
+    const g = groups[groups.length - 1];
+    if (g && !g.some((x) => x.color === b.color) && b.cy - g[g.length - 1].cy < b.h * 2.5) g.push(b);
+    else groups.push([b]);
+  }
+  const centers = groups.map((g) => (g[0].cy + g[g.length - 1].cy) / 2);
+  const out: GenderBarRow[] = [];
+  groups.forEach((g, gi) => {
+    const row: GenderBarRow = { questionText: "", total: null, flicka: null, pojke: null };
+    for (const b of g) {
+      const v = Math.round(((b.x + b.w - axis!.x0) / scale) * 10) / 10;
+      // A printed label right of the bar end must agree
+      const label = words.find((w) => /^\d{1,3}%$/.test(w.text) && Math.abs(w.cy - b.cy) < Math.max(3, b.h / 2) && w.x0 >= b.x + b.w - 2 && w.x0 <= b.x + b.w + 30);
+      if (label && Math.abs(parseInt(label.text, 10) - v) > 1) return;
+      row[legend.get(b.color)!] = Math.round(v);
+    }
+    // Question text: words left of the axis, nearest to this group's centre
+    const q = words
+      .filter((w) => w.x1 < axis!.x0 - 2 && Math.abs(w.cy - axis!.cy) > 4)
+      .filter((w) => {
+        const d = Math.abs(w.cy - centers[gi]);
+        return centers.every((c, ci) => ci === gi || Math.abs(w.cy - c) >= d);
+      })
+      .filter((w) => Math.abs(w.cy - centers[gi]) < 25)
+      .sort((a, b) => (Math.abs(a.cy - b.cy) > 3 ? a.cy - b.cy : a.x0 - b.x0))
+      .map((w) => w.text)
+      .join(" ");
+    if (normalizeQ(q).length < 8) return;
+    row.questionText = cleanQuestionText(q);
+    out.push(row);
+  });
+  return out;
+}
+
+export function extractGenderBars(pdf: string | PdfPage[]): GenderBarRow[] {
+  const pages = typeof pdf === "string" ? loadPdfGeometry(pdf) : pdf;
+  return pages.flatMap((p) => genderOnPage(p.svg, p.html));
+}
+
+// ── Background questions ("Bakgrundsfrågor": birth year, child's / parent's gender) ──
+
+export interface DemographicsGeo {
+  birthYearDistribution: Record<string, number>;
+  childGenderDistribution: Record<string, number>;
+  parentGenderDistribution: Record<string, number>;
+}
+
+function demographicsOnPage(pageSvg: string, pageHtml: string): DemographicsGeo | null {
+  const words = parseWords(pageHtml);
+  const text = words.map((w) => w.text).join(" ");
+  if (!/föddes/.test(text) || !/kön/.test(text)) return null;
+  const rects = parseRects(pageSvg);
+  // Y axes: columns of right-aligned "NN%" ticks (≥3), one per chart, left of its bars.
+  // Fit value = k·y + m from the extreme ticks; the baseline is where value = 0.
+  const ticks = words.filter((w) => /^\d{1,3}%$/.test(w.text));
+  const columns: Word[][] = [];
+  for (const t of [...ticks].sort((a, b) => a.x1 - b.x1)) {
+    const col = columns.find((c) => Math.abs(c[0].x1 - t.x1) < 3);
+    if (col) col.push(t);
+    else columns.push([t]);
+  }
+  const A = columns
+    .filter((c) => c.length >= 3)
+    .map((c) => {
+      c.sort((a, b) => a.cy - b.cy);
+      const top = c[0], bot = c[c.length - 1];
+      const vt = parseInt(top.text, 10), vb = parseInt(bot.text, 10);
+      if (vt <= vb) return null;
+      const k = (vt - vb) / (top.cy - bot.cy); // value per y unit (negative)
+      return { x: Math.max(...c.map((w) => w.x1)), y0: bot.cy - vb / k, perY: -k };
+    })
+    .filter((a): a is { x: number; y0: number; perY: number } => !!a)
+    .sort((a, b) => a.x - b.x);
+  if (A.length < 2) return null;
+  // Bars: coloured vertical rects standing on a chart's baseline
+  const bars = rects.filter((r) => {
+    if (/^(0\/0\/0|100\/100\/100)$/.test(r.color) || r.w < 5 || r.w > 40) return false;
+    const ai = A.findIndex((a, i) => r.x > a.x && (i + 1 >= A.length || r.x < A[i + 1].x));
+    return ai >= 0 && Math.abs(r.y + r.h - A[ai].y0) < 3;
+  });
+  if (bars.length === 0) return null;
+  const chartOf = (x: number) => A.findIndex((a, i) => x > a.x && (i + 1 >= A.length || x < A[i + 1].x));
+  const result: DemographicsGeo = { birthYearDistribution: {}, childGenderDistribution: {}, parentGenderDistribution: {} };
+  const keys: (keyof DemographicsGeo)[] = ["birthYearDistribution", "childGenderDistribution", "parentGenderDistribution"];
+  // Category labels under the baseline, each assigned to the nearest bar of its chart
+  const below = words.filter((w) => {
+    const ci = chartOf((w.x0 + w.x1) / 2);
+    return ci >= 0 && w.cy > A[ci].y0 + 2 && w.cy < A[ci].y0 + 40 && !/^\d{1,3}%$/.test(w.text);
+  });
+  // Phrases: adjacent words on one line; categories: phrases stacked with a shared centre
+  const phrases: { x0: number; x1: number; cy: number; text: string }[] = [];
+  for (const w of [...below].sort((a, b) => (Math.abs(a.cy - b.cy) > 2 ? a.cy - b.cy : a.x0 - b.x0))) {
+    const last = phrases[phrases.length - 1];
+    if (last && Math.abs(last.cy - w.cy) <= 2 && w.x0 - last.x1 < 4.5) { last.x1 = w.x1; last.text += " " + w.text; }
+    else phrases.push({ x0: w.x0, x1: w.x1, cy: w.cy, text: w.text });
+  }
+  const cats: { cx: number; chart: number; text: string }[] = [];
+  for (const ph of phrases) {
+    const cx = (ph.x0 + ph.x1) / 2;
+    const ci = chartOf(cx);
+    const c = cats.find((k) => k.chart === ci && Math.abs(k.cx - cx) < 15);
+    if (c) c.text += " " + ph.text;
+    else cats.push({ cx, chart: ci, text: ph.text });
+  }
+  for (const c of cats) {
+    const a = A[c.chart];
+    const b = bars.find((r) => chartOf(r.x) === c.chart && Math.abs(r.x + r.w / 2 - c.cx) < Math.max(r.w, 12));
+    let value = 0;
+    if (b) {
+      const fromHeight = b.h * a.perY;
+      const label = words.find((w) => /^\d{1,3}%$/.test(w.text) && Math.abs((w.x0 + w.x1) / 2 - (b.x + b.w / 2)) < b.w && w.cy < b.y && b.y - w.cy < 14);
+      if (label && Math.abs(parseInt(label.text, 10) - fromHeight) > 1.5) return null; // geometry disagrees
+      value = label ? parseInt(label.text, 10) : Math.round(fromHeight);
+    }
+    if (c.chart < keys.length) result[keys[c.chart]][c.text.trim()] = value;
+  }
+  return result;
+}
+
+export function extractDemographics(pdf: string | PdfPage[]): DemographicsGeo | null {
+  const pages = typeof pdf === "string" ? loadPdfGeometry(pdf) : pdf;
+  for (const p of pages) {
+    const d = demographicsOnPage(p.svg, p.html);
+    if (d && Object.keys(d.birthYearDistribution).length + Object.keys(d.childGenderDistribution).length > 0) return d;
+  }
+  return null;
 }
 
 export interface DistributionRow {

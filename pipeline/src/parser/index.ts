@@ -17,7 +17,7 @@ import {
   UNIT_AREA_NAMES_LPFO,
 } from "./charts.js";
 import { parseXlsFile } from "./xls.js";
-import { extractResponseBars, mergeDistributions } from "./bars.js";
+import { extractResponseBars, extractGenderBars, extractDemographics, loadPdfGeometry, mergeDistributions, sameQuestion } from "./bars.js";
 import { findOrCreateSchool } from "../school-helpers.js";
 
 async function getOrCreateQuestionArea(
@@ -74,12 +74,16 @@ async function parseSinglePdf(reportId: number, pdfPath: string) {
     extractLayoutText(pdfPath),
   ]);
 
+  // Vector geometry of the charts (bars), used for distributions and gender splits
+  const geometry = /\.pdf$/i.test(pdfPath) ? loadPdfGeometry(pdfPath) : [];
+
   // 1. Store metadata
   if (
     tableData.metadata.responseRate !== null ||
     tableData.metadata.respondents !== null
   ) {
-    const demographics = parseDemographics(textData.items, layoutText);
+    // Bar geometry covers the 2020+ "Bakgrundsfrågor" charts the text parser can't read
+    const demographics = extractDemographics(geometry) ?? parseDemographics(textData.items, layoutText);
 
     await query(
       `INSERT INTO report_metadata (pdf_report_id, response_rate, respondents, total_invited,
@@ -143,7 +147,7 @@ async function parseSinglePdf(reportId: number, pdfPath: string) {
   // (verified against every printed label) is authoritative where available.
   const { rows: distributions } = mergeDistributions(
     parseResponseDistributions(layoutText, meansMap),
-    /\.pdf$/i.test(pdfPath) ? extractResponseBars(pdfPath) : [],
+    extractResponseBars(geometry),
     tableData.means.map((m) => m.questionText),
   );
   for (const dist of distributions) {
@@ -185,7 +189,16 @@ async function parseSinglePdf(reportId: number, pdfPath: string) {
       endPage: textData.pageCount,
     });
   }
-  for (const gs of genderSplits) {
+  // Bar geometry (verified against printed labels) wins; text rows fill gaps.
+  const knownQuestions = tableData.means.map((m) => m.questionText);
+  const geoGender = extractGenderBars(geometry);
+  const merged = new Map<string, { questionText: string; pctTotal: number | null; pctFlicka: number | null; pctPojke: number | null }>();
+  for (const gs of genderSplits) merged.set(gs.questionText, gs);
+  for (const g of geoGender) {
+    const q = knownQuestions.find((k) => sameQuestion(k, g.questionText));
+    if (q) merged.set(q, { questionText: q, pctTotal: g.total, pctFlicka: g.flicka, pctPojke: g.pojke });
+  }
+  for (const gs of merged.values()) {
     const qResult = await query(
       "SELECT id FROM questions WHERE text = $1",
       [gs.questionText],
