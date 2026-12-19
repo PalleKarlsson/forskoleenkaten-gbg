@@ -12,7 +12,7 @@
  */
 
 /** Your GoatCounter site code: the "xxx" in https://xxx.goatcounter.com */
-export const GOATCOUNTER_CODE = "";
+export const GOATCOUNTER_CODE = "forskoleenkaten-gbg";
 
 interface GoatCounter {
   count: (vars: { path: string; title?: string; event?: boolean }) => void;

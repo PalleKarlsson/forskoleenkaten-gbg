@@ -22,6 +22,15 @@ export function SchoolDetail() {
   }, [id]);
 
   useEffect(() => {
+    if (!detail) return;
+    const name = detail.unitName ? `${detail.unitName}, ${detail.schoolName}` : detail.schoolName;
+    document.title = `${name} ${detail.year} – Förskoleenkäten Göteborg`;
+    return () => {
+      document.title = "Förskoleenkäten Göteborg";
+    };
+  }, [detail]);
+
+  useEffect(() => {
     if (!id) return;
     const schoolId = parseInt(id, 10);
 
