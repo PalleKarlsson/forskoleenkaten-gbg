@@ -110,10 +110,10 @@ export function ComparePicker() {
   if (!origin || !index) {
     return (
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0" }}>
-        <Link to="/browse" style={{ color: "#58a6ff", textDecoration: "none" }}>
+        <Link to="/browse" style={{ color: "var(--accent)", textDecoration: "none" }}>
           &larr; Tillbaka
         </Link>
-        <p style={{ color: "#f85149", marginTop: 16 }}>
+        <p style={{ color: "var(--danger)", marginTop: 16 }}>
           Kunde inte hitta utgångsförskola.
         </p>
       </div>
@@ -127,10 +127,10 @@ export function ComparePicker() {
         padding: "4px 12px",
         fontSize: 13,
         border:
-          sort === mode ? "1px solid #58a6ff" : "1px solid #30363d",
+          sort === mode ? "1px solid var(--accent)" : "1px solid var(--border)",
         borderRadius: 6,
-        background: sort === mode ? "#58a6ff" : "transparent",
-        color: sort === mode ? "#0d1117" : "#e6edf3",
+        background: sort === mode ? "var(--accent)" : "transparent",
+        color: sort === mode ? "var(--bg)" : "var(--text)",
         cursor: "pointer",
         fontWeight: sort === mode ? 600 : 400,
       }}
@@ -143,7 +143,7 @@ export function ComparePicker() {
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0" }}>
       <Link
         to={`/school/${fromId}`}
-        style={{ color: "#58a6ff", textDecoration: "none" }}
+        style={{ color: "var(--accent)", textDecoration: "none" }}
       >
         &larr; Tillbaka till {origin.schoolName}
       </Link>
@@ -155,23 +155,23 @@ export function ComparePicker() {
       {/* Origin school card */}
       <div
         style={{
-          background: "#161b22",
-          border: "1px solid #58a6ff",
+          background: "var(--surface)",
+          border: "1px solid var(--accent)",
           borderRadius: 8,
           padding: "12px 16px",
           marginBottom: 16,
         }}
       >
-        <strong style={{ color: "#e6edf3" }}>{origin.schoolName}</strong>
-        <span style={{ color: "#8b949e", marginLeft: 8, fontSize: 13 }}>
+        <strong style={{ color: "var(--text)" }}>{origin.schoolName}</strong>
+        <span style={{ color: "var(--muted)", marginLeft: 8, fontSize: 13 }}>
           {origin.areaName} · {origin.year}
         </span>
         <span
           style={{
             marginLeft: 8,
             fontSize: 11,
-            color: "#58a6ff",
-            border: "1px solid #58a6ff",
+            color: "var(--accent)",
+            border: "1px solid var(--accent)",
             borderRadius: 4,
             padding: "1px 6px",
           }}
@@ -199,11 +199,11 @@ export function ComparePicker() {
             flex: 1,
             minWidth: 200,
             padding: "8px 12px",
-            border: "1px solid #30363d",
+            border: "1px solid var(--border)",
             borderRadius: 6,
             fontSize: 14,
-            background: "#161b22",
-            color: "#e6edf3",
+            background: "var(--surface)",
+            color: "var(--text)",
           }}
         />
         <div style={{ display: "flex", gap: 6 }}>
@@ -219,9 +219,9 @@ export function ComparePicker() {
         style={{
           maxHeight: "calc(100vh - 360px)",
           overflowY: "auto",
-          border: "1px solid #30363d",
+          border: "1px solid var(--border)",
           borderRadius: 8,
-          background: "#0d1117",
+          background: "var(--bg)",
         }}
       >
         {filtered.map((s) => (
@@ -232,16 +232,16 @@ export function ComparePicker() {
               alignItems: "center",
               gap: 12,
               padding: "10px 14px",
-              borderBottom: "1px solid #21262d",
+              borderBottom: "1px solid var(--border-subtle)",
               cursor: "pointer",
               background: selected.has(s.reportId!)
-                ? "#1c2333"
+                ? "var(--surface-2)"
                 : "transparent",
               transition: "background 0.1s",
             }}
             onMouseEnter={(e) => {
               if (!selected.has(s.reportId!))
-                e.currentTarget.style.background = "#161b22";
+                e.currentTarget.style.background = "var(--surface)";
             }}
             onMouseLeave={(e) => {
               if (!selected.has(s.reportId!))
@@ -252,11 +252,11 @@ export function ComparePicker() {
               type="checkbox"
               checked={selected.has(s.reportId!)}
               onChange={() => toggle(s.reportId!)}
-              style={{ accentColor: "#58a6ff", flexShrink: 0 }}
+              style={{ accentColor: "var(--accent)", flexShrink: 0 }}
             />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ color: "#e6edf3", fontSize: 14 }}>{s.name}</div>
-              <div style={{ color: "#8b949e", fontSize: 12 }}>
+              <div style={{ color: "var(--text)", fontSize: 14 }}>{s.name}</div>
+              <div style={{ color: "var(--muted)", fontSize: 12 }}>
                 {s.areaName}
                 {s.avgMean !== null && ` · Snitt ${s.avgMean.toFixed(2)}`}
                 {s.respondents !== null && ` · ${s.respondents} svar`}
@@ -264,7 +264,7 @@ export function ComparePicker() {
             </div>
             <div
               style={{
-                color: "#8b949e",
+                color: "var(--muted)",
                 fontSize: 12,
                 whiteSpace: "nowrap",
                 flexShrink: 0,
@@ -277,7 +277,7 @@ export function ComparePicker() {
           </label>
         ))}
         {filtered.length === 0 && (
-          <p style={{ padding: 16, color: "#8b949e", textAlign: "center" }}>
+          <p style={{ padding: 16, color: "var(--muted)", textAlign: "center" }}>
             Inga förskolor hittade.
           </p>
         )}
@@ -288,8 +288,8 @@ export function ComparePicker() {
         style={{
           position: "sticky",
           bottom: 0,
-          background: "#0d1117",
-          borderTop: "1px solid #30363d",
+          background: "var(--bg)",
+          borderTop: "1px solid var(--border)",
           padding: "12px 0",
           display: "flex",
           justifyContent: "space-between",
@@ -297,7 +297,7 @@ export function ComparePicker() {
           marginTop: 8,
         }}
       >
-        <span style={{ color: "#8b949e", fontSize: 14 }}>
+        <span style={{ color: "var(--muted)", fontSize: 14 }}>
           {selected.size} {selected.size === 1 ? "förskola vald" : "förskolor valda"}
         </span>
         <button
@@ -309,8 +309,8 @@ export function ComparePicker() {
             fontWeight: 600,
             border: "none",
             borderRadius: 6,
-            background: selected.size > 0 ? "#58a6ff" : "#30363d",
-            color: selected.size > 0 ? "#0d1117" : "#8b949e",
+            background: selected.size > 0 ? "var(--accent)" : "var(--border)",
+            color: selected.size > 0 ? "var(--bg)" : "var(--muted)",
             cursor: selected.size > 0 ? "pointer" : "not-allowed",
           }}
         >

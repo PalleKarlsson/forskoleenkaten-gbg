@@ -62,11 +62,11 @@ export function SchoolSearch({ schools, onSelect }: Props) {
           width: "100%",
           padding: "10px 14px",
           fontSize: 16,
-          border: "1px solid #30363d",
+          border: "1px solid var(--border)",
           borderRadius: 8,
           boxSizing: "border-box",
-          background: "#161b22",
-          color: "#e6edf3",
+          background: "var(--surface)",
+          color: "var(--text)",
         }}
       />
       {filtered.length > 0 && (
@@ -76,8 +76,8 @@ export function SchoolSearch({ schools, onSelect }: Props) {
             top: "100%",
             left: 0,
             right: 0,
-            background: "#161b22",
-            border: "1px solid #30363d",
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
             borderTop: "none",
             borderRadius: "0 0 8px 8px",
             listStyle: "none",
@@ -99,16 +99,16 @@ export function SchoolSearch({ schools, onSelect }: Props) {
               style={{
                 padding: "10px 14px",
                 cursor: "pointer",
-                borderBottom: "1px solid #21262d",
-                color: "#e6edf3",
+                borderBottom: "1px solid var(--border-subtle)",
+                color: "var(--text)",
               }}
               onMouseEnter={(e) =>
-                (e.currentTarget.style.background = "#1c2333")
+                (e.currentTarget.style.background = "var(--surface-2)")
               }
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
             >
               <strong>{r.displayName}</strong>
-              <span style={{ color: "#8b949e", marginLeft: 8, fontSize: 13 }}>
+              <span style={{ color: "var(--muted)", marginLeft: 8, fontSize: 13 }}>
                 {r.subtitle}
               </span>
             </li>

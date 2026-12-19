@@ -11,7 +11,7 @@ const COLORS = {
   neither: "#ffd54f",
   disagree: "#ef5350",
   stronglyDisagree: "#c62828",
-  dontKnow: "#484f58",
+  dontKnow: "var(--faint)",
 };
 
 export function ResponseDistribution({ responses }: Props) {

@@ -71,7 +71,7 @@ export function CompareGenderGap({ schools, colorMap }: Props) {
 
   if (schoolsWithData.length === 0) {
     return (
-      <p style={{ color: "#8b949e", fontSize: 13 }}>
+      <p style={{ color: "var(--muted)", fontSize: 13 }}>
         Ingen könsuppdelad data tillgänglig.
       </p>
     );
@@ -112,7 +112,7 @@ export function CompareGenderGap({ schools, colorMap }: Props) {
         formatter: (v: number) =>
           v > 0 ? `+${v}pp` : v < 0 ? `${v}pp` : "0",
       },
-      splitLine: { lineStyle: { color: "#21262d" } },
+      splitLine: { lineStyle: { color: "var(--border-subtle)" } },
     },
     yAxis: {
       type: "category",
@@ -126,12 +126,12 @@ export function CompareGenderGap({ schools, colorMap }: Props) {
 
   return (
     <div>
-      <p style={{ color: "#8b949e", fontSize: 12, margin: "0 0 8px" }}>
+      <p style={{ color: "var(--muted)", fontSize: 12, margin: "0 0 8px" }}>
         Positiv = flicka högre andel positiva svar, negativ = pojke högre
       </p>
       <ReactECharts option={option} theme="dark" style={{ height }} />
       {schoolsWithout.length > 0 && (
-        <p style={{ color: "#8b949e", fontSize: 12, marginTop: 8 }}>
+        <p style={{ color: "var(--muted)", fontSize: 12, marginTop: 8 }}>
           Saknar könsdata:{" "}
           {schoolsWithout.map((s) => s.schoolName).join(", ")}
         </p>

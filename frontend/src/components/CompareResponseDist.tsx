@@ -13,7 +13,7 @@ const COLORS = {
   neither: "#ffd54f",
   disagree: "#ef5350",
   stronglyDisagree: "#c62828",
-  dontKnow: "#484f58",
+  dontKnow: "var(--faint)",
 };
 
 const RESPONSE_KEYS = [
@@ -99,7 +99,7 @@ export function CompareResponseDist({ schools }: Props) {
 
   if (yLabels.length === 0) {
     return (
-      <p style={{ color: "#8b949e", fontSize: 13 }}>
+      <p style={{ color: "var(--muted)", fontSize: 13 }}>
         Ingen svarsfördelningsdata tillgänglig.
       </p>
     );
@@ -152,10 +152,10 @@ export function CompareResponseDist({ schools }: Props) {
           style={{
             padding: "6px 10px",
             fontSize: 13,
-            border: "1px solid #30363d",
+            border: "1px solid var(--border)",
             borderRadius: 6,
-            background: "#161b22",
-            color: "#e6edf3",
+            background: "var(--surface)",
+            color: "var(--text)",
           }}
         >
           {areaNames.map((a) => (

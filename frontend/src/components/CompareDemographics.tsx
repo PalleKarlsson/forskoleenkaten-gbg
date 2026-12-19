@@ -59,7 +59,7 @@ export function CompareDemographics({ schools, colorMap }: Props) {
               position: "right",
               formatter: (p: { value: number }) =>
                 p.value > 0 ? `${p.value}%` : "—",
-              color: "#e6edf3",
+              color: "var(--text)",
               fontSize: 12,
             },
           },
@@ -72,7 +72,7 @@ export function CompareDemographics({ schools, colorMap }: Props) {
       {option && (
         <div style={{ marginBottom: 16 }}>
           <h4
-            style={{ fontSize: 14, color: "#8b949e", margin: "0 0 8px" }}
+            style={{ fontSize: 14, color: "var(--muted)", margin: "0 0 8px" }}
           >
             Svarsfrekvens
           </h4>
@@ -89,12 +89,12 @@ export function CompareDemographics({ schools, colorMap }: Props) {
           style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}
         >
           <thead>
-            <tr style={{ borderBottom: "2px solid #30363d" }}>
+            <tr style={{ borderBottom: "2px solid var(--border)" }}>
               <th
                 style={{
                   textAlign: "left",
                   padding: "6px 8px",
-                  color: "#e6edf3",
+                  color: "var(--text)",
                 }}
               >
                 Förskola
@@ -103,7 +103,7 @@ export function CompareDemographics({ schools, colorMap }: Props) {
                 style={{
                   textAlign: "right",
                   padding: "6px 8px",
-                  color: "#e6edf3",
+                  color: "var(--text)",
                 }}
               >
                 Svarsfrekvens
@@ -112,7 +112,7 @@ export function CompareDemographics({ schools, colorMap }: Props) {
                 style={{
                   textAlign: "right",
                   padding: "6px 8px",
-                  color: "#e6edf3",
+                  color: "var(--text)",
                 }}
               >
                 Antal svar
@@ -121,7 +121,7 @@ export function CompareDemographics({ schools, colorMap }: Props) {
                 style={{
                   textAlign: "right",
                   padding: "6px 8px",
-                  color: "#e6edf3",
+                  color: "var(--text)",
                 }}
               >
                 Inbjudna
@@ -133,11 +133,11 @@ export function CompareDemographics({ schools, colorMap }: Props) {
               <tr
                 key={s.id}
                 style={{
-                  borderBottom: "1px solid #21262d",
-                  background: i % 2 === 0 ? "#161b22" : "transparent",
+                  borderBottom: "1px solid var(--border-subtle)",
+                  background: i % 2 === 0 ? "var(--surface)" : "transparent",
                 }}
               >
-                <td style={{ padding: "6px 8px", color: "#e6edf3" }}>
+                <td style={{ padding: "6px 8px", color: "var(--text)" }}>
                   <span
                     style={{
                       display: "inline-block",
@@ -155,7 +155,7 @@ export function CompareDemographics({ schools, colorMap }: Props) {
                   style={{
                     padding: "6px 8px",
                     textAlign: "right",
-                    color: "#e6edf3",
+                    color: "var(--text)",
                   }}
                 >
                   {s.metadata?.responseRate != null
@@ -166,7 +166,7 @@ export function CompareDemographics({ schools, colorMap }: Props) {
                   style={{
                     padding: "6px 8px",
                     textAlign: "right",
-                    color: "#e6edf3",
+                    color: "var(--text)",
                   }}
                 >
                   {s.metadata?.respondents ?? "—"}
@@ -175,7 +175,7 @@ export function CompareDemographics({ schools, colorMap }: Props) {
                   style={{
                     padding: "6px 8px",
                     textAlign: "right",
-                    color: "#e6edf3",
+                    color: "var(--text)",
                   }}
                 >
                   {s.metadata?.totalInvited ?? "—"}

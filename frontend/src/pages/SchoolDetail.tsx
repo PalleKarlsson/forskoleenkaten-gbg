@@ -49,9 +49,9 @@ export function SchoolDetail() {
   if (error) {
     return (
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0" }}>
-        <Link to="/browse" style={{ color: "#58a6ff", textDecoration: "none" }}>&larr; Tillbaka</Link>
+        <Link to="/browse" style={{ color: "var(--accent)", textDecoration: "none" }}>&larr; Tillbaka</Link>
         <h2>Fel</h2>
-        <p style={{ color: "#f85149" }}>{error}</p>
+        <p style={{ color: "var(--danger)" }}>{error}</p>
       </div>
     );
   }
@@ -90,13 +90,13 @@ export function SchoolDetail() {
 
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0" }}>
-      <Link to="/browse" style={{ color: "#58a6ff", textDecoration: "none" }}>
+      <Link to="/browse" style={{ color: "var(--accent)", textDecoration: "none" }}>
         &larr; Tillbaka
       </Link>
 
       <div style={{ marginTop: 16 }}>
         <h2 style={{ margin: "0 0 4px" }}>{detail.schoolName}</h2>
-        <p style={{ color: "#8b949e", margin: "0 0 4px" }}>
+        <p style={{ color: "var(--muted)", margin: "0 0 4px" }}>
           {detail.areaName} · {detail.year}
           {detail.unitName && ` · ${detail.unitName}`}
           {detail.reportType !== "school" && ` (${detail.reportType})`}
@@ -107,7 +107,7 @@ export function SchoolDetail() {
               href={detail.pdfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              style={{ color: "#58a6ff", fontSize: 13 }}
+              style={{ color: "var(--accent)", fontSize: 13 }}
             >
               Visa original-PDF
             </a>
@@ -123,8 +123,8 @@ export function SchoolDetail() {
                 borderRadius: 16,
                 fontSize: 13,
                 textDecoration: "none",
-                background: "#58a6ff",
-                color: "#0d1117",
+                background: "var(--accent)",
+                color: "var(--bg)",
                 fontWeight: 600,
               }}
             >
@@ -139,13 +139,13 @@ export function SchoolDetail() {
                   borderRadius: 16,
                   fontSize: 13,
                   textDecoration: "none",
-                  border: "1px solid #30363d",
-                  background: "#161b22",
-                  color: "#e6edf3",
+                  border: "1px solid var(--border)",
+                  background: "var(--surface)",
+                  color: "var(--text)",
                   transition: "border-color 0.15s",
                 }}
-                onMouseEnter={(e) => (e.currentTarget.style.borderColor = "#58a6ff")}
-                onMouseLeave={(e) => (e.currentTarget.style.borderColor = "#30363d")}
+                onMouseEnter={(e) => (e.currentTarget.style.borderColor = "var(--accent)")}
+                onMouseLeave={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
               >
                 {r.unitName || r.schoolName}
               </Link>
@@ -189,8 +189,8 @@ export function SchoolDetail() {
                 display: "inline-block",
                 padding: "6px 14px",
                 background: "transparent",
-                border: "1px solid #58a6ff",
-                color: "#58a6ff",
+                border: "1px solid var(--accent)",
+                color: "var(--accent)",
                 borderRadius: 6,
                 fontSize: 13,
                 textDecoration: "none",
@@ -214,13 +214,13 @@ export function SchoolDetail() {
               {areaNames.map((area) => (
                 <label
                   key={area}
-                  style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "#e6edf3", cursor: "pointer" }}
+                  style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text)", cursor: "pointer" }}
                 >
                   <input
                     type="checkbox"
                     checked={visibleAreas?.has(area) ?? true}
                     onChange={() => toggleArea(area)}
-                    style={{ accentColor: "#58a6ff" }}
+                    style={{ accentColor: "var(--accent)" }}
                   />
                   {area}
                 </label>
@@ -256,12 +256,12 @@ export function SchoolDetail() {
 
         {detail.importantQuestions.length > 0 && (
           <Section title="Viktigaste frågorna">
-            <ol style={{ color: "#e6edf3" }}>
+            <ol style={{ color: "var(--text)" }}>
               {detail.importantQuestions.map((q) => (
                 <li key={q.rank} style={{ marginBottom: 4 }}>
                   {q.question}
                   {q.pct !== null && (
-                    <span style={{ color: "#8b949e", marginLeft: 8 }}>
+                    <span style={{ color: "var(--muted)", marginLeft: 8 }}>
                       {q.pct}%
                     </span>
                   )}
@@ -301,7 +301,7 @@ function Section({
           fontSize: 18,
           marginBottom: 12,
           paddingBottom: 8,
-          borderBottom: "1px solid #30363d",
+          borderBottom: "1px solid var(--border)",
         }}
       >
         {title}
@@ -315,15 +315,15 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div
       style={{
-        background: "#161b22",
-        border: "1px solid #30363d",
+        background: "var(--surface)",
+        border: "1px solid var(--border)",
         padding: "12px 20px",
         borderRadius: 8,
         textAlign: "center",
       }}
     >
-      <div style={{ fontSize: 24, fontWeight: 600, color: "#e6edf3" }}>{value}</div>
-      <div style={{ fontSize: 12, color: "#8b949e" }}>{label}</div>
+      <div style={{ fontSize: 24, fontWeight: 600, color: "var(--text)" }}>{value}</div>
+      <div style={{ fontSize: 12, color: "var(--muted)" }}>{label}</div>
     </div>
   );
 }
@@ -339,13 +339,13 @@ function MeansTable({ means }: { means: SchoolDetailType["means"] }) {
         }}
       >
         <thead>
-          <tr style={{ borderBottom: "2px solid #30363d" }}>
-            <th style={{ textAlign: "left", padding: "6px 8px", color: "#e6edf3" }}>Fråga</th>
-            <th style={{ textAlign: "left", padding: "6px 8px", color: "#e6edf3" }}>Område</th>
-            <th style={{ textAlign: "right", padding: "6px 8px", color: "#e6edf3" }}>Skola</th>
-            <th style={{ textAlign: "right", padding: "6px 8px", color: "#e6edf3" }}>GR</th>
-            <th style={{ textAlign: "right", padding: "6px 8px", color: "#e6edf3" }}>Göteborg</th>
-            <th style={{ textAlign: "right", padding: "6px 8px", color: "#e6edf3" }}>Stadsdel</th>
+          <tr style={{ borderBottom: "2px solid var(--border)" }}>
+            <th style={{ textAlign: "left", padding: "6px 8px", color: "var(--text)" }}>Fråga</th>
+            <th style={{ textAlign: "left", padding: "6px 8px", color: "var(--text)" }}>Område</th>
+            <th style={{ textAlign: "right", padding: "6px 8px", color: "var(--text)" }}>Skola</th>
+            <th style={{ textAlign: "right", padding: "6px 8px", color: "var(--text)" }}>GR</th>
+            <th style={{ textAlign: "right", padding: "6px 8px", color: "var(--text)" }}>Göteborg</th>
+            <th style={{ textAlign: "right", padding: "6px 8px", color: "var(--text)" }}>Stadsdel</th>
           </tr>
         </thead>
         <tbody>
@@ -353,29 +353,29 @@ function MeansTable({ means }: { means: SchoolDetailType["means"] }) {
             <tr
               key={i}
               style={{
-                borderBottom: "1px solid #21262d",
-                background: i % 2 === 0 ? "#161b22" : "transparent",
+                borderBottom: "1px solid var(--border-subtle)",
+                background: i % 2 === 0 ? "var(--surface)" : "transparent",
               }}
             >
-              <td style={{ padding: "6px 8px", color: "#e6edf3" }}>{m.question}</td>
-              <td style={{ padding: "6px 8px", color: "#8b949e" }}>{m.area}</td>
+              <td style={{ padding: "6px 8px", color: "var(--text)" }}>{m.question}</td>
+              <td style={{ padding: "6px 8px", color: "var(--muted)" }}>{m.area}</td>
               <td
                 style={{
                   padding: "6px 8px",
                   textAlign: "right",
                   fontWeight: 600,
-                  color: "#e6edf3",
+                  color: "var(--text)",
                 }}
               >
                 {m.school?.toFixed(2) ?? "—"}
               </td>
-              <td style={{ padding: "6px 8px", textAlign: "right", color: "#8b949e" }}>
+              <td style={{ padding: "6px 8px", textAlign: "right", color: "var(--muted)" }}>
                 {m.gr?.toFixed(2) ?? "—"}
               </td>
-              <td style={{ padding: "6px 8px", textAlign: "right", color: "#8b949e" }}>
+              <td style={{ padding: "6px 8px", textAlign: "right", color: "var(--muted)" }}>
                 {m.goteborg?.toFixed(2) ?? "—"}
               </td>
-              <td style={{ padding: "6px 8px", textAlign: "right", color: "#8b949e" }}>
+              <td style={{ padding: "6px 8px", textAlign: "right", color: "var(--muted)" }}>
                 {m.district?.toFixed(2) ?? "—"}
               </td>
             </tr>
@@ -414,16 +414,16 @@ function AreaScoreCards({ means }: { means: MeanEntry[] }) {
         <div
           key={a.name}
           style={{
-            background: "#161b22",
-            border: "1px solid #30363d",
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
             borderRadius: 8,
             padding: "12px 20px",
             minWidth: 160,
             flex: "1 1 160px",
           }}
         >
-          <div style={{ fontSize: 12, color: "#8b949e", marginBottom: 4 }}>{a.name}</div>
-          <div style={{ fontSize: 28, fontWeight: 700, color: "#e6edf3" }}>
+          <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 4 }}>{a.name}</div>
+          <div style={{ fontSize: 28, fontWeight: 700, color: "var(--text)" }}>
             {a.schoolAvg !== null ? a.schoolAvg.toFixed(2) : "—"}
           </div>
           {a.delta !== null && (
@@ -431,7 +431,7 @@ function AreaScoreCards({ means }: { means: MeanEntry[] }) {
               style={{
                 fontSize: 14,
                 fontWeight: 600,
-                color: a.delta >= 0 ? "#3fb950" : "#f85149",
+                color: a.delta >= 0 ? "var(--good)" : "var(--danger)",
                 marginTop: 2,
               }}
             >
@@ -463,10 +463,10 @@ function UnitMeansTable({ unitMeans }: { unitMeans: UnitMeanEntry[] }) {
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
         <thead>
-          <tr style={{ borderBottom: "2px solid #30363d" }}>
-            <th style={{ textAlign: "left", padding: "6px 8px", color: "#e6edf3" }}>Enhet</th>
+          <tr style={{ borderBottom: "2px solid var(--border)" }}>
+            <th style={{ textAlign: "left", padding: "6px 8px", color: "var(--text)" }}>Enhet</th>
             {areas.map((a) => (
-              <th key={a} style={{ textAlign: "right", padding: "6px 8px", color: "#e6edf3" }}>{a}</th>
+              <th key={a} style={{ textAlign: "right", padding: "6px 8px", color: "var(--text)" }}>{a}</th>
             ))}
           </tr>
         </thead>
@@ -475,15 +475,15 @@ function UnitMeansTable({ unitMeans }: { unitMeans: UnitMeanEntry[] }) {
             <tr
               key={u.name}
               style={{
-                borderBottom: "1px solid #21262d",
-                background: i % 2 === 0 ? "#161b22" : "transparent",
+                borderBottom: "1px solid var(--border-subtle)",
+                background: i % 2 === 0 ? "var(--surface)" : "transparent",
               }}
             >
-              <td style={{ padding: "6px 8px", color: "#e6edf3" }}>{u.name}</td>
+              <td style={{ padding: "6px 8px", color: "var(--text)" }}>{u.name}</td>
               {areas.map((a) => {
                 const val = u.areaMap.get(a);
                 return (
-                  <td key={a} style={{ padding: "6px 8px", textAlign: "right", fontWeight: 600, color: "#e6edf3" }}>
+                  <td key={a} style={{ padding: "6px 8px", textAlign: "right", fontWeight: 600, color: "var(--text)" }}>
                     {val != null ? val.toFixed(2) : "—"}
                   </td>
                 );

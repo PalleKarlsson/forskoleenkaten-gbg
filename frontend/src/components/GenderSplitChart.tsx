@@ -61,12 +61,12 @@ export function GenderSplitChart({ data, means }: Props) {
   return (
     <div>
       <div style={{ marginBottom: 12 }}>
-        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#e6edf3", cursor: "pointer" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--text)", cursor: "pointer" }}>
           <input
             type="checkbox"
             checked={showGender}
             onChange={() => setShowGender((v) => !v)}
-            style={{ accentColor: "#58a6ff" }}
+            style={{ accentColor: "var(--accent)" }}
           />
           Visa könsuppdelat (Flicka / Pojke)
         </label>
@@ -98,7 +98,7 @@ function AreaChart({ group, showGender }: { group: AreaGroup; showGender: boolea
         position: "right",
         formatter: (p: { value: number | null }) => p.value != null ? `${p.value}%` : "",
         fontSize: 11,
-        color: "#e6edf3",
+        color: "var(--text)",
       },
     },
   ];
@@ -115,7 +115,7 @@ function AreaChart({ group, showGender }: { group: AreaGroup; showGender: boolea
           position: "right",
           formatter: (p: { value: number | null }) => p.value != null ? `${p.value}%` : "",
           fontSize: 11,
-          color: "#e6edf3",
+          color: "var(--text)",
         },
       },
       {
@@ -128,7 +128,7 @@ function AreaChart({ group, showGender }: { group: AreaGroup; showGender: boolea
           position: "right",
           formatter: (p: { value: number | null }) => p.value != null ? `${p.value}%` : "",
           fontSize: 11,
-          color: "#e6edf3",
+          color: "var(--text)",
         },
       },
     );
@@ -147,7 +147,7 @@ function AreaChart({ group, showGender }: { group: AreaGroup; showGender: boolea
       },
     },
     legend: showGender
-      ? { data: ["Totalt", "Flicka", "Pojke"], bottom: 0, textStyle: { color: "#8b949e" } }
+      ? { data: ["Totalt", "Flicka", "Pojke"], bottom: 0, textStyle: { color: "var(--muted)" } }
       : undefined,
     grid: {
       left: labelWidth + 20,
@@ -158,23 +158,23 @@ function AreaChart({ group, showGender }: { group: AreaGroup; showGender: boolea
     xAxis: {
       type: "value",
       max: 100,
-      axisLabel: { formatter: "{value}%", color: "#8b949e" },
-      splitLine: { lineStyle: { color: "#21262d" } },
+      axisLabel: { formatter: "{value}%", color: "var(--muted)" },
+      splitLine: { lineStyle: { color: "var(--border-subtle)" } },
     },
     yAxis: {
       type: "category",
       data: labels,
       inverse: true,
-      axisLabel: { fontSize: 11, color: "#c9d1d9", width: labelWidth, overflow: "break" },
+      axisLabel: { fontSize: 11, color: "var(--text-2)", width: labelWidth, overflow: "break" },
       axisTick: { show: false },
-      axisLine: { lineStyle: { color: "#30363d" } },
+      axisLine: { lineStyle: { color: "var(--border)" } },
     },
     series,
   };
 
   return (
     <div style={{ marginBottom: 24 }}>
-      <h4 style={{ fontSize: 14, color: "#8b949e", margin: "0 0 4px" }}>{group.area}</h4>
+      <h4 style={{ fontSize: 14, color: "var(--muted)", margin: "0 0 4px" }}>{group.area}</h4>
       <ReactECharts option={option} notMerge={true} theme="dark" style={{ height }} />
     </div>
   );

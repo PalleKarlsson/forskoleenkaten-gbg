@@ -45,9 +45,9 @@ export function Compare() {
   if (error) {
     return (
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0" }}>
-        <Link to="/browse" style={{ color: "#58a6ff", textDecoration: "none" }}>&larr; Tillbaka</Link>
+        <Link to="/browse" style={{ color: "var(--accent)", textDecoration: "none" }}>&larr; Tillbaka</Link>
         <h2>Jämför</h2>
-        <p style={{ color: "#f85149" }}>{error}</p>
+        <p style={{ color: "var(--danger)" }}>{error}</p>
       </div>
     );
   }
@@ -56,7 +56,7 @@ export function Compare() {
 
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0" }}>
-      <Link to="/browse" style={{ color: "#58a6ff", textDecoration: "none" }}>
+      <Link to="/browse" style={{ color: "var(--accent)", textDecoration: "none" }}>
         &larr; Tillbaka
       </Link>
 
@@ -79,8 +79,8 @@ export function Compare() {
             style={{
               flex: 1,
               minWidth: 200,
-              background: "#161b22",
-              border: "1px solid #30363d",
+              background: "var(--surface)",
+              border: "1px solid var(--border)",
               borderRadius: 8,
               padding: 16,
             }}
@@ -98,16 +98,16 @@ export function Compare() {
               />
               <Link
                 to={`/school/${s.id}`}
-                style={{ color: "#58a6ff", textDecoration: "none" }}
+                style={{ color: "var(--accent)", textDecoration: "none" }}
               >
                 {s.schoolName}
               </Link>
             </h3>
-            <p style={{ margin: 0, color: "#8b949e", fontSize: 13 }}>
+            <p style={{ margin: 0, color: "var(--muted)", fontSize: 13 }}>
               {s.areaName} · {s.year}
             </p>
             {s.metadata && (
-              <p style={{ margin: "4px 0 0", fontSize: 13, color: "#8b949e" }}>
+              <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>
                 Svarsfrekvens: {s.metadata.responseRate != null ? `${s.metadata.responseRate}%` : "—"}
                 {s.metadata.respondents != null && ` · ${s.metadata.respondents} svar`}
               </p>
@@ -165,7 +165,7 @@ function Section({
           fontSize: 18,
           marginBottom: 12,
           paddingBottom: 8,
-          borderBottom: "1px solid #30363d",
+          borderBottom: "1px solid var(--border)",
         }}
       >
         {title}
@@ -194,12 +194,12 @@ function ComparisonTable({ schools }: { schools: SchoolDetail[] }) {
         style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}
       >
         <thead>
-          <tr style={{ borderBottom: "2px solid #30363d" }}>
-            <th style={{ textAlign: "left", padding: "6px 8px", color: "#e6edf3" }}>Fråga</th>
+          <tr style={{ borderBottom: "2px solid var(--border)" }}>
+            <th style={{ textAlign: "left", padding: "6px 8px", color: "var(--text)" }}>Fråga</th>
             {schools.map((s) => (
               <th
                 key={s.id}
-                style={{ textAlign: "right", padding: "6px 8px", color: "#e6edf3" }}
+                style={{ textAlign: "right", padding: "6px 8px", color: "var(--text)" }}
               >
                 {s.schoolName}
               </th>
@@ -211,14 +211,14 @@ function ComparisonTable({ schools }: { schools: SchoolDetail[] }) {
             <tr
               key={i}
               style={{
-                borderBottom: "1px solid #21262d",
-                background: i % 2 === 0 ? "#161b22" : "transparent",
+                borderBottom: "1px solid var(--border-subtle)",
+                background: i % 2 === 0 ? "var(--surface)" : "transparent",
               }}
             >
-              <td style={{ padding: "6px 8px", color: "#e6edf3" }}>
+              <td style={{ padding: "6px 8px", color: "var(--text)" }}>
                 {q}
                 <span
-                  style={{ color: "#484f58", fontSize: 11, marginLeft: 8 }}
+                  style={{ color: "var(--faint)", fontSize: 11, marginLeft: 8 }}
                 >
                   {area}
                 </span>
@@ -232,7 +232,7 @@ function ComparisonTable({ schools }: { schools: SchoolDetail[] }) {
                       padding: "6px 8px",
                       textAlign: "right",
                       fontWeight: 600,
-                      color: "#e6edf3",
+                      color: "var(--text)",
                     }}
                   >
                     {mean?.school?.toFixed(2) ?? "—"}

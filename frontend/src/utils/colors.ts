@@ -1,9 +1,9 @@
 const PALETTE = [
-  "#58a6ff",
+  "var(--accent)",
   "#f0883e",
-  "#3fb950",
+  "var(--good)",
   "#bc8cff",
-  "#f85149",
+  "var(--danger)",
   "#d29922",
   "#79c0ff",
   "#e8a87c",

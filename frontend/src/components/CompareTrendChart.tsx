@@ -94,7 +94,7 @@ export function CompareTrendChart({ schools, colorMap }: Props) {
 
   if (years.length < 2) {
     return (
-      <p style={{ color: "#8b949e", fontSize: 13 }}>
+      <p style={{ color: "var(--muted)", fontSize: 13 }}>
         Otillräcklig historisk data för trenddiagram.
       </p>
     );
@@ -137,10 +137,10 @@ export function CompareTrendChart({ schools, colorMap }: Props) {
           style={{
             padding: "6px 10px",
             fontSize: 13,
-            border: "1px solid #30363d",
+            border: "1px solid var(--border)",
             borderRadius: 6,
-            background: "#161b22",
-            color: "#e6edf3",
+            background: "var(--surface)",
+            color: "var(--text)",
           }}
         >
           {areaNames.map((a) => (
@@ -168,7 +168,7 @@ export function CompareTrendChart({ schools, colorMap }: Props) {
               alignItems: "center",
               gap: 6,
               fontSize: 13,
-              color: "#e6edf3",
+              color: "var(--text)",
               cursor: "pointer",
             }}
           >

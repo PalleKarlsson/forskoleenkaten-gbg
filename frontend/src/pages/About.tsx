@@ -1,7 +1,7 @@
 import { GOATCOUNTER_CODE } from "../analytics.ts";
 
-const p = { color: "#c9d1d9", lineHeight: 1.6, margin: "0 0 12px" } as const;
-const h2 = { fontSize: 18, margin: "28px 0 10px", paddingBottom: 6, borderBottom: "1px solid #30363d" } as const;
+const p = { color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 12px" } as const;
+const h2 = { fontSize: 18, margin: "28px 0 10px", paddingBottom: 6, borderBottom: "1px solid var(--border)" } as const;
 
 export function About() {
   return (

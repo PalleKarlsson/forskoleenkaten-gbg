@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import { loadIndex } from "../data/client.ts";
-import type { Index } from "../data/client.ts";
+import type { Index, SchoolEntry } from "../data/client.ts";
 import { haversineKm } from "../utils/geo.ts";
 import { useAddressSearch } from "../hooks/useAddressSearch.ts";
 
@@ -11,8 +11,8 @@ const GOTHENBURG_CENTER: [number, number] = [57.7089, 11.9746];
 const DEFAULT_ZOOM = 12;
 
 /** Five bands from lowest to highest, relative to the selected year's schools. */
-const BAND_COLORS = ["#f85149", "#f0883e", "#d29922", "#9cc94b", "#3fb950"];
-const NO_DATA_COLOR = "#484f58";
+const BAND_COLORS = ["var(--danger)", "#f0883e", "#d29922", "#9cc94b", "var(--good)"];
+const NO_DATA_COLOR = "var(--faint)";
 
 /**
  * Most schools score high in absolute terms (median ~83/100), so a fixed
@@ -43,11 +43,7 @@ function schoolIcon(color: string): L.DivIcon {
   if (!icon) {
     icon = L.divIcon({
       className: "",
-      html: `<div style="
-        width: 14px; height: 14px; border-radius: 50%;
-        background: ${color}; border: 2px solid #161b22;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.6);
-      "></div>`,
+      html: `<div class="school-dot" style="background:${color}"></div>`,
       iconSize: [18, 18],
       iconAnchor: [9, 9],
       popupAnchor: [0, -10],
@@ -59,11 +55,7 @@ function schoolIcon(color: string): L.DivIcon {
 
 const userIcon = L.divIcon({
   className: "",
-  html: `<div style="
-    width: 18px; height: 18px; border-radius: 50%;
-    background: #58a6ff; border: 3px solid #161b22;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.6);
-  "></div>`,
+  html: `<div class="user-dot"></div>`,
   iconSize: [24, 24],
   iconAnchor: [12, 12],
 });
@@ -72,11 +64,19 @@ function MapController({ center, zoom }: { center: [number, number] | null; zoom
   const map = useMap();
   useEffect(() => {
     if (center) {
-      map.flyTo(center, zoom ?? 14, { duration: 1 });
+      map.flyTo(center, zoom ?? 14, { duration: 0.8 });
     }
   }, [center, zoom, map]);
   return null;
 }
+
+// Standard OSM tiles, tinted per theme with CSS filters (.leaflet-tile-pane in index.css)
+const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+
+type Suggestion =
+  | { kind: "school"; label: string; sub: string; school: SchoolEntry }
+  | { kind: "address"; label: string; lat: number; lng: number };
 
 export function MapHome() {
   const [index, setIndex] = useState<Index | null>(null);
@@ -141,6 +141,10 @@ export function MapHome() {
       .slice(0, 20);
   }, [userLocation, schoolsWithCoords]);
 
+  const markerRefs = useRef(new Map<number, L.Marker>());
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  const [locating, setLocating] = useState(false);
+
   const handleAddressSelect = useCallback(
     (lat: number, lng: number) => {
       setUserLocation({ lat, lng });
@@ -151,199 +155,206 @@ export function MapHome() {
     [],
   );
 
+  const focusSchool = useCallback((s: SchoolEntry) => {
+    if (s.lat == null || s.lng == null) return;
+    setShowSuggestions(false);
+    setFlyTarget([s.lat, s.lng]);
+    // open the popup once the fly animation has (mostly) finished
+    setTimeout(() => markerRefs.current.get(s.id)?.openPopup(), 850);
+  }, []);
+
+  const locateMe = useCallback(() => {
+    if (!navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        handleAddressSelect(pos.coords.latitude, pos.coords.longitude);
+      },
+      () => setLocating(false),
+      { enableHighAccuracy: false, timeout: 10000 },
+    );
+  }, [handleAddressSelect]);
+
+  // Schools matching the query by name (instant), then geocoded addresses
+  const suggestions: Suggestion[] = useMemo(() => {
+    const q = addressInput.trim().toLowerCase();
+    const schoolHits: Suggestion[] =
+      q.length >= 2
+        ? schoolsWithCoords
+            .filter((s) => s.name.toLowerCase().includes(q))
+            .slice(0, 5)
+            .map((s) => ({ kind: "school", label: s.name, sub: s.areaName, school: s }))
+        : [];
+    const addressHits: Suggestion[] = addressResults.map((r) => ({ kind: "address", label: r.displayName, lat: r.lat, lng: r.lng }));
+    return [...schoolHits, ...addressHits];
+  }, [addressInput, schoolsWithCoords, addressResults]);
+
+  const choose = (sg: Suggestion) => {
+    if (sg.kind === "school") focusSchool(sg.school);
+    else handleAddressSelect(sg.lat, sg.lng);
+  };
+
   if (error) {
     return (
-      <div style={{ padding: 32, textAlign: "center" }}>
+      <div className="page" style={{ textAlign: "center" }}>
         <h2>Kunde inte ladda data</h2>
-        <p style={{ color: "#f85149" }}>{error}</p>
+        <p style={{ color: "var(--danger)" }}>{error}</p>
       </div>
     );
   }
 
-  if (!index) return <p style={{ padding: 32 }}>Laddar...</p>;
+  if (!index) return <p className="page" style={{ color: "var(--muted)" }}>Laddar karta…</p>;
+
+  const years = index.years.filter((y) => index.schools.some((s) => s.year === y.year));
 
   return (
     <div style={{ position: "absolute", inset: 0 }}>
       {/* Search & controls overlay */}
       <div className="map-controls">
-        {/* Address search */}
         <div className="map-search">
-          <input
-            type="text"
-            value={addressInput}
-            onChange={(e) => {
-              setAddressInput(e.target.value);
-              setShowSuggestions(true);
-            }}
-            onFocus={() => setShowSuggestions(true)}
-            placeholder="Sök din adress..."
-            style={{
-              padding: "10px 14px",
-              border: "1px solid #30363d",
-              borderRadius: 8,
-              fontSize: 16,
-              background: "#161b22ee",
-              color: "#e6edf3",
-              boxShadow: "0 2px 8px rgba(0,0,0,0.4)",
-            }}
-          />
-          {showSuggestions && (addressResults.length > 0 || addressLoading) && (
-            <div
-              style={{
-                position: "absolute",
-                top: "100%",
-                left: 0,
-                right: 0,
-                background: "#161b22",
-                border: "1px solid #30363d",
-                borderRadius: "0 0 8px 8px",
-                boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
-                maxHeight: 200,
-                overflow: "auto",
+          <div className="map-overlay search-box">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              value={addressInput}
+              onChange={(e) => {
+                setAddressInput(e.target.value);
+                setShowSuggestions(true);
+                setActiveSuggestion(-1);
               }}
+              onFocus={() => setShowSuggestions(true)}
+              onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+              onKeyDown={(e) => {
+                if (!suggestions.length) return;
+                if (e.key === "ArrowDown") { e.preventDefault(); setActiveSuggestion((i) => Math.min(suggestions.length - 1, i + 1)); }
+                else if (e.key === "ArrowUp") { e.preventDefault(); setActiveSuggestion((i) => Math.max(0, i - 1)); }
+                else if (e.key === "Enter") { e.preventDefault(); choose(suggestions[Math.max(0, activeSuggestion)]); }
+                else if (e.key === "Escape") setShowSuggestions(false);
+              }}
+              placeholder="Sök adress eller förskola…"
+              aria-label="Sök adress eller förskola"
+              aria-autocomplete="list"
+              aria-expanded={showSuggestions && suggestions.length > 0}
+            />
+            <button
+              type="button"
+              className="locate-button"
+              onClick={locateMe}
+              title="Visa förskolor nära mig"
+              aria-label="Visa förskolor nära min position"
+              disabled={locating}
             >
-              {addressLoading && (
-                <div style={{ padding: "8px 14px", color: "#8b949e", fontSize: 13 }}>
-                  Söker...
-                </div>
-              )}
-              {addressResults.map((r, i) => (
-                <div
-                  key={i}
-                  onClick={() => handleAddressSelect(r.lat, r.lng)}
-                  style={{
-                    padding: "8px 14px",
-                    cursor: "pointer",
-                    fontSize: 13,
-                    color: "#e6edf3",
-                    borderBottom: "1px solid #21262d",
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "#1c2333")}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.5" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+              </svg>
+              <span>{locating ? "Söker…" : "Nära mig"}</span>
+            </button>
+          </div>
+          {showSuggestions && (suggestions.length > 0 || addressLoading) && (
+            <ul className="map-overlay suggestions" role="listbox">
+              {suggestions.map((sg, i) => (
+                <li
+                  key={`${sg.kind}-${i}`}
+                  role="option"
+                  aria-selected={i === activeSuggestion}
+                  className={i === activeSuggestion ? "active" : undefined}
+                  onMouseDown={(e) => { e.preventDefault(); choose(sg); }}
+                  onMouseEnter={() => setActiveSuggestion(i)}
                 >
-                  {r.displayName}
-                </div>
+                  <span className={`suggestion-kind suggestion-kind--${sg.kind}`}>{sg.kind === "school" ? "Förskola" : "Adress"}</span>
+                  <span className="suggestion-label">
+                    {sg.label}
+                    {sg.kind === "school" && <span className="suggestion-sub"> · {sg.sub}</span>}
+                  </span>
+                </li>
               ))}
-            </div>
+              {addressLoading && <li className="suggestion-loading">Söker adresser…</li>}
+            </ul>
           )}
         </div>
 
-        {/* Year selector */}
         <select
+          className="map-overlay year-select"
           value={selectedYear ?? ""}
           onChange={(e) => setSelectedYear(Number(e.target.value))}
-          style={{
-            padding: "10px 14px",
-            border: "1px solid #30363d",
-            borderRadius: 8,
-            fontSize: 14,
-            background: "#161b22ee",
-            color: "#e6edf3",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.4)",
-            cursor: "pointer",
-          }}
+          aria-label="Välj år"
         >
-          {index.years.filter((y) => index.schools.some((s) => s.year === y.year)).map((y) => (
+          {years.map((y) => (
             <option key={y.year} value={y.year}>
               {y.year}
             </option>
           ))}
         </select>
 
-        {/* Legend */}
-        <div
-          style={{
-            display: "flex",
-            gap: 12,
-            alignItems: "center",
-            padding: "8px 14px",
-            background: "#161b22ee",
-            borderRadius: 8,
-            boxShadow: "0 2px 8px rgba(0,0,0,0.4)",
-            fontSize: 12,
-            color: "#e6edf3",
-          }}
-        >
-          <span style={{ display: "flex", alignItems: "center", gap: 6 }} title="Färg efter placering bland årets förskolor (femtedelar av snittbetyget)">
-            Lägre
-            <span style={{ display: "flex", gap: 2 }}>
-              {BAND_COLORS.map((c) => (
-                <span key={c} style={{ width: 10, height: 10, borderRadius: "50%", background: c, display: "inline-block" }} />
-              ))}
-            </span>
-            Högre
+        <div className="map-overlay legend" title="Färg efter placering bland årets förskolor (femtedelar av snittbetyget)">
+          <span>Lägre</span>
+          <span className="legend-scale">
+            {BAND_COLORS.map((c) => (
+              <span key={c} style={{ background: c }} />
+            ))}
           </span>
-          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <span style={{ width: 10, height: 10, borderRadius: "50%", background: NO_DATA_COLOR, display: "inline-block" }} />
-            Ingen data
-          </span>
+          <span>Högre</span>
+          <span className="legend-sep" />
+          <span className="legend-nodata" style={{ background: NO_DATA_COLOR }} />
+          <span>Ingen data</span>
         </div>
       </div>
 
       {/* Map */}
-      <MapContainer
-        center={GOTHENBURG_CENTER}
-        zoom={DEFAULT_ZOOM}
-        style={{ position: "absolute", inset: 0 }}
-      >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+      <MapContainer center={GOTHENBURG_CENTER} zoom={DEFAULT_ZOOM} style={{ position: "absolute", inset: 0 }}>
+        <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} maxZoom={19} />
         <MapController center={flyTarget} />
 
-        {schoolsWithCoords.map((s) => (
-          <Marker
-            key={s.id}
-            position={[s.lat!, s.lng!]}
-            icon={schoolIcon(percentileColor(s.avgNormalized ?? null, sortedScores))}
-          >
-            <Popup>
-              <div style={{ minWidth: 180 }}>
-                <strong>{s.name}</strong>
-                <br />
-                <span style={{ color: "#8b949e", fontSize: 12 }}>{s.areaName}</span>
-                <br />
-                {s.avgMean !== null && (
-                  <span style={{ fontSize: 13 }}>
-                    Snitt: {s.avgMean.toFixed(2)}
-                    {s.respondents != null && ` · ${s.respondents} svar`}
-                  </span>
-                )}
-                {(() => {
-                  const pct = percentileRank(s.avgNormalized ?? null, sortedScores);
-                  return pct === null ? null : (
-                    <>
-                      <br />
-                      <span style={{ fontSize: 12, color: "#8b949e" }}>
-                        Högre snitt än {Math.round(pct * 100)} % av förskolorna {selectedYear}
-                      </span>
-                    </>
-                  );
-                })()}
-                {userLocation && (
-                  <>
-                    <br />
-                    <span style={{ fontSize: 12, color: "#8b949e" }}>
+        {schoolsWithCoords.map((s) => {
+          const pct = percentileRank(s.avgNormalized ?? null, sortedScores);
+          const color = percentileColor(s.avgNormalized ?? null, sortedScores);
+          return (
+            <Marker
+              key={s.id}
+              position={[s.lat!, s.lng!]}
+              icon={schoolIcon(color)}
+              ref={(m) => {
+                if (m) markerRefs.current.set(s.id, m);
+                else markerRefs.current.delete(s.id);
+              }}
+            >
+              <Popup>
+                <div className="popup">
+                  <div className="popup-area">{s.areaName}</div>
+                  <div className="popup-name">{s.name}</div>
+                  {s.avgMean !== null && (
+                    <div className="popup-score">
+                      <span className="popup-dot" style={{ background: color }} />
+                      <strong>{s.avgMean.toFixed(2)}</strong>
+                      <span className="popup-muted">snitt (1–5)</span>
+                      {s.respondents != null && <span className="popup-muted">· {s.respondents} svar</span>}
+                    </div>
+                  )}
+                  {pct !== null && (
+                    <div className="popup-muted">
+                      Högre snitt än {Math.round(pct * 100)} % av förskolorna {selectedYear}
+                    </div>
+                  )}
+                  {userLocation && (
+                    <div className="popup-muted">
                       {haversineKm(userLocation.lat, userLocation.lng, s.lat!, s.lng!).toFixed(1)} km bort
-                    </span>
-                  </>
-                )}
-                {s.reportId && (
-                  <>
-                    <br />
-                    <Link
-                      to={`/school/${s.reportId}`}
-                      style={{ fontSize: 13, color: "#58a6ff" }}
-                    >
-                      Visa detaljer
+                    </div>
+                  )}
+                  {s.reportId && (
+                    <Link to={`/school/${s.reportId}`} className="popup-link">
+                      Visa resultat →
                     </Link>
-                  </>
-                )}
-              </div>
-            </Popup>
-          </Marker>
-        ))}
+                  )}
+                </div>
+              </Popup>
+            </Marker>
+          );
+        })}
 
         {userLocation && (
           <Marker position={[userLocation.lat, userLocation.lng]} icon={userIcon}>
@@ -354,117 +365,51 @@ export function MapHome() {
 
       {/* Nearby panel */}
       {showNearby && nearbySchools.length > 0 && (
-        <div
-          className="map-panel"
-          style={{
-            overflow: "auto",
-            background: "#161b22ee",
-            borderRadius: 8,
-            border: "1px solid #30363d",
-            boxShadow: "0 4px 16px rgba(0,0,0,0.5)",
-            zIndex: 1000,
-            fontSize: 13,
-          }}
-        >
-          <div
-            style={{
-              padding: "10px 14px",
-              borderBottom: "1px solid #30363d",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <strong style={{ color: "#e6edf3" }}>Närliggande förskolor</strong>
-            <button
-              onClick={() => setShowNearby(false)}
-              style={{
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                fontSize: 16,
-                color: "#8b949e",
-              }}
-            >
-              x
+        <div className="map-overlay map-panel nearby">
+          <div className="nearby-head">
+            <strong>Närmaste förskolor</strong>
+            <button type="button" className="icon-button" onClick={() => setShowNearby(false)} aria-label="Stäng listan">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
             </button>
           </div>
-          {nearbySchools.map((s) => (
-            <div
-              key={s.id}
-              style={{
-                padding: "8px 14px",
-                borderBottom: "1px solid #21262d",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <div>
-                {s.reportId ? (
-                  <Link
-                    to={`/school/${s.reportId}`}
-                    style={{ color: "#58a6ff", textDecoration: "none", fontWeight: 500 }}
-                  >
-                    {s.name}
-                  </Link>
-                ) : (
-                  <span style={{ color: "#e6edf3" }}>{s.name}</span>
-                )}
-                <div style={{ color: "#8b949e", fontSize: 11 }}>
-                  {s.areaName}
-                  {s.avgMean !== null && ` · ${s.avgMean.toFixed(2)}`}
-                  {s.respondents !== null && ` · ${s.respondents} svar`}
-                </div>
-              </div>
-              <span style={{ color: "#8b949e", whiteSpace: "nowrap", marginLeft: 8 }}>
-                {s.distance.toFixed(1)} km
-              </span>
-            </div>
-          ))}
+          <ol className="nearby-list">
+            {nearbySchools.map((s) => (
+              <li key={s.id}>
+                <button type="button" onClick={() => focusSchool(s)}>
+                  <span className="popup-dot" style={{ background: percentileColor(s.avgNormalized ?? null, sortedScores) }} />
+                  <span className="nearby-main">
+                    <span className="nearby-name">{s.name}</span>
+                    <span className="nearby-sub">
+                      {s.areaName}
+                      {s.avgMean !== null && ` · snitt ${s.avgMean.toFixed(2)}`}
+                    </span>
+                  </span>
+                  <span className="nearby-dist">{s.distance.toFixed(1)} km</span>
+                </button>
+              </li>
+            ))}
+          </ol>
         </div>
       )}
 
       {/* Schools without coordinates */}
-      {schoolsWithoutCoords.length > 0 && (
-        <div
-          style={{
-            position: "absolute",
-            bottom: 12,
-            left: 12,
-            zIndex: 1000,
-            background: "#161b22ee",
-            border: "1px solid #30363d",
-            borderRadius: 8,
-            boxShadow: "0 2px 8px rgba(0,0,0,0.4)",
-            fontSize: 12,
-            maxWidth: 320,
-            maxHeight: showNoCoords ? 300 : undefined,
-            overflow: showNoCoords ? "auto" : undefined,
-          }}
-        >
-          <div
-            onClick={() => setShowNoCoords(!showNoCoords)}
-            style={{ padding: "8px 14px", cursor: "pointer", color: "#8b949e" }}
-          >
-            {schoolsWithoutCoords.length} förskolor utan koordinater
-            {showNoCoords ? " (dölj)" : " (visa)"}
-          </div>
+      {schoolsWithoutCoords.length > 0 && !showNearby && (
+        <div className="map-overlay no-coords">
+          <button type="button" className="no-coords-toggle" onClick={() => setShowNoCoords(!showNoCoords)} aria-expanded={showNoCoords}>
+            {schoolsWithoutCoords.length} {schoolsWithoutCoords.length === 1 ? "förskola" : "förskolor"} saknas på kartan
+            <span aria-hidden="true">{showNoCoords ? "▾" : "▸"}</span>
+          </button>
           {showNoCoords && (
-            <div style={{ padding: "0 14px 8px" }}>
+            <ul>
               {schoolsWithoutCoords.map((s) => (
-                <div key={s.id} style={{ padding: "3px 0" }}>
-                  {s.reportId ? (
-                    <Link to={`/school/${s.reportId}`} style={{ color: "#58a6ff", textDecoration: "none" }}>
-                      {s.name}
-                    </Link>
-                  ) : (
-                    <span style={{ color: "#e6edf3" }}>{s.name}</span>
-                  )}
-                  <span style={{ color: "#484f58", marginLeft: 6 }}>{s.areaName}</span>
-                </div>
+                <li key={s.id}>
+                  {s.reportId ? <Link to={`/school/${s.reportId}`}>{s.name}</Link> : <span>{s.name}</span>}
+                  <span className="popup-muted"> · {s.areaName}</span>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </div>
       )}

@@ -88,7 +88,7 @@ export function CompareDeviation({ schools, colorMap }: Props) {
       axisLabel: {
         formatter: (v: number) => (v >= 0 ? `+${v}` : String(v)),
       },
-      splitLine: { lineStyle: { color: "#21262d" } },
+      splitLine: { lineStyle: { color: "var(--border-subtle)" } },
     },
     yAxis: {
       type: "category",
@@ -110,11 +110,11 @@ export function CompareDeviation({ schools, colorMap }: Props) {
             fontSize: 13,
             border:
               ref === "goteborg"
-                ? "1px solid #58a6ff"
-                : "1px solid #30363d",
+                ? "1px solid var(--accent)"
+                : "1px solid var(--border)",
             borderRadius: 6,
-            background: ref === "goteborg" ? "#58a6ff" : "transparent",
-            color: ref === "goteborg" ? "#0d1117" : "#e6edf3",
+            background: ref === "goteborg" ? "var(--accent)" : "transparent",
+            color: ref === "goteborg" ? "var(--bg)" : "var(--text)",
             cursor: "pointer",
             fontWeight: ref === "goteborg" ? 600 : 400,
           }}
@@ -127,10 +127,10 @@ export function CompareDeviation({ schools, colorMap }: Props) {
             padding: "4px 12px",
             fontSize: 13,
             border:
-              ref === "gr" ? "1px solid #58a6ff" : "1px solid #30363d",
+              ref === "gr" ? "1px solid var(--accent)" : "1px solid var(--border)",
             borderRadius: 6,
-            background: ref === "gr" ? "#58a6ff" : "transparent",
-            color: ref === "gr" ? "#0d1117" : "#e6edf3",
+            background: ref === "gr" ? "var(--accent)" : "transparent",
+            color: ref === "gr" ? "var(--bg)" : "var(--text)",
             cursor: "pointer",
             fontWeight: ref === "gr" ? 600 : 400,
           }}

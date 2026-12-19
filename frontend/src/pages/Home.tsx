@@ -52,8 +52,8 @@ export function Home() {
     return (
       <div>
         <h2>Kunde inte ladda data</h2>
-        <p style={{ color: "#f85149" }}>{error}</p>
-        <p style={{ color: "#8b949e" }}>
+        <p style={{ color: "var(--danger)" }}>{error}</p>
+        <p style={{ color: "var(--muted)" }}>
           Har du kört pipeline och exporterat data? Se README.md.
         </p>
       </div>
@@ -85,10 +85,10 @@ export function Home() {
             onClick={() => setSelectedYear(y.year)}
             style={{
               padding: "8px 16px",
-              border: y.year === selectedYear ? "1px solid #58a6ff" : "1px solid #30363d",
+              border: y.year === selectedYear ? "1px solid var(--accent)" : "1px solid var(--border)",
               borderRadius: 6,
-              background: y.year === selectedYear ? "#58a6ff" : "#161b22",
-              color: y.year === selectedYear ? "#0d1117" : "#e6edf3",
+              background: y.year === selectedYear ? "var(--accent)" : "var(--surface)",
+              color: y.year === selectedYear ? "var(--bg)" : "var(--text)",
               cursor: "pointer",
               fontSize: 14,
               fontWeight: y.year === selectedYear ? 600 : 400,
@@ -152,10 +152,10 @@ function AreaCard({
   return (
     <div
       style={{
-        border: "1px solid #30363d",
+        border: "1px solid var(--border)",
         borderRadius: 8,
         padding: 16,
-        background: "#161b22",
+        background: "var(--surface)",
         transition: "border-color 0.15s",
       }}
     >
@@ -163,8 +163,8 @@ function AreaCard({
         onClick={() => setExpanded(!expanded)}
         style={{ cursor: "pointer" }}
       >
-        <h3 style={{ margin: "0 0 4px", fontSize: 16, color: "#e6edf3" }}>{area.name}</h3>
-        <p style={{ margin: 0, color: "#8b949e", fontSize: 13 }}>
+        <h3 style={{ margin: "0 0 4px", fontSize: 16, color: "var(--text)" }}>{area.name}</h3>
+        <p style={{ margin: 0, color: "var(--muted)", fontSize: 13 }}>
           {schools.length} förskolor · Snitt: {avgMean}
         </p>
       </div>
@@ -213,10 +213,10 @@ function SchoolItem({
           justifyContent: "space-between",
           alignItems: "center",
           opacity: school.reportId ? 1 : 0.5,
-          color: "#e6edf3",
+          color: "var(--text)",
           transition: "background 0.1s",
         }}
-        onMouseEnter={(e) => (e.currentTarget.style.background = "#1c2333")}
+        onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-2)")}
         onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
       >
         <span
@@ -225,7 +225,7 @@ function SchoolItem({
         >
           {school.name}
         </span>
-        <span style={{ color: "#8b949e", fontSize: 12, display: "flex", alignItems: "center", gap: 8 }}>
+        <span style={{ color: "var(--muted)", fontSize: 12, display: "flex", alignItems: "center", gap: 8 }}>
           {school.avgMean !== null ? school.avgMean.toFixed(2) : "—"}
           {school.respondents !== null && ` · ${school.respondents} svar`}
           {hasUnits && (
@@ -237,10 +237,10 @@ function SchoolItem({
               style={{
                 padding: "2px 6px",
                 fontSize: 11,
-                border: "1px solid #30363d",
+                border: "1px solid var(--border)",
                 borderRadius: 4,
-                background: unitsExpanded ? "#1c2333" : "transparent",
-                color: "#8b949e",
+                background: unitsExpanded ? "var(--surface-2)" : "transparent",
+                color: "var(--muted)",
                 cursor: "pointer",
                 whiteSpace: "nowrap",
               }}
@@ -264,14 +264,14 @@ function SchoolItem({
                 display: "flex",
                 justifyContent: "space-between",
                 opacity: unit.reportId ? 1 : 0.5,
-                color: "#c9d1d9",
+                color: "var(--text-2)",
                 transition: "background 0.1s",
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "#1c2333")}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-2)")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
             >
               <span>{unit.name}</span>
-              <span style={{ color: "#8b949e", fontSize: 11 }}>
+              <span style={{ color: "var(--muted)", fontSize: 11 }}>
                 {unit.avgMean !== null ? unit.avgMean.toFixed(2) : "—"}
                 {unit.respondents !== null && ` · ${unit.respondents} svar`}
               </span>
