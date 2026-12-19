@@ -103,7 +103,9 @@ stats.reports = reportIds.size;
     if (d.schoolId !== s.id) add({ check: "A", sev: "error", msg: `detail.schoolId ${d.schoolId} ≠ index id ${s.id}`, year: s.year, reportId: s.reportId, school: s.name });
     if (d.year !== s.year) add({ check: "A", sev: "error", msg: `detail.year ${d.year} ≠ ${s.year}`, reportId: s.reportId, school: s.name });
     if (d.reportType === "unit") {
-      const truncated = d.unitName && d.unitName.length >= 20 && s.name.toLowerCase().startsWith(d.unitName.toLowerCase().slice(0, 20));
+      // 2007–09 Excel tables store every school as a unit row named after itself (pdf_url has #T…)
+      const excelRow = /#T\d/.test(d.pdfUrl);
+      const truncated = !excelRow && d.unitName && d.unitName.length >= 20 && s.name.toLowerCase().startsWith(d.unitName.toLowerCase().slice(0, 20));
       add({ check: "A", sev: truncated ? "error" : "info", msg: truncated ? `school's own report typed as unit "${d.unitName}"` : `school has only unit reports; shown: "${d.unitName}"`, year: s.year, reportId: s.reportId, school: s.name });
     }
     for (const u of s.units ?? []) {
