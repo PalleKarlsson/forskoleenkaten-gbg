@@ -31,7 +31,10 @@ function parseLinks(html: string): Array<{ name: string; href: string }> {
   const links: Array<{ name: string; href: string }> = [];
   $("a").each((_, el) => {
     const href = $(el).attr("href") || "";
-    const name = $(el).text().trim();
+    // Since the 2026 redesign, links wrap the label in a span next to a
+    // "N rapporter" count / "PDF" badge — prefer the label span when present.
+    const labelEl = $(el).find(".survey-link__text, .file-link__name").first();
+    const name = (labelEl.length ? labelEl.text() : $(el).text()).replace(/\s+/g, " ").trim();
     if (name && href) {
       links.push({ name, href });
     }
@@ -138,6 +141,8 @@ function isPhysicalSchool(name: string): boolean {
   const n = name.trim().toLowerCase();
   // Area-wide summary entries: "Fristående förskolor (total)", "Pedagogisk omsorg (total)"
   if (n.includes("(total)")) return false;
+  // 2026+ summary entries: "- Fristående förskolor totalt -"
+  if (/\btotalt\b/.test(n)) return false;
   // Pedagogisk omsorg = family daycare category, not a physical school
   if (n === "pedagogisk omsorg" || n.startsWith("pedagogisk omsorg ")) return false;
   // Family daycare category (not a physical school)
@@ -240,7 +245,7 @@ function parsePdfLinksFromHtml(
       const filename = decodeURIComponent(pdfPath.split("/").pop() || "");
       const decodedSchoolSlug = decodeURIComponent(schoolSlug.replace(/\+/g, " "));
       const baseName = filename
-        .replace(/_uppsk(?:alning)?\.pdf$/i, "")
+        .replace(/[ _]uppsk\w*(?:\s+total)?\.pdf$/i, "")
         .replace(/\.(pdf|xlsx?)$/i, "")
         .trim();
       let reportType = "school";
@@ -268,7 +273,22 @@ async function discoverPdfs(
 ): Promise<Array<{ name: string; url: string; reportType: string; unitName: string | null }>> {
   const url = `${BASE_URL}/ListEnkater.aspx?kat=${catPath}%5c${areaSlug}%5c${schoolSlug}`;
   const html = await fetchPage(url);
-  return parsePdfLinksFromHtml(html, schoolSlug);
+  const pdfs = parsePdfLinksFromHtml(html, schoolSlug);
+
+  // Since 2026, unit (avdelning) reports live in sub-folders of the school page.
+  const unitLinks = parseLinks(html)
+    .filter(isContentLink)
+    .filter((l) => l.href.includes(`%5c${schoolSlug}%5c`))
+    .map((l) => ({ name: l.name, slug: extractRawSlug(l.href) }))
+    .filter((u) => u.name && u.slug);
+  for (const unit of unitLinks) {
+    await sleep(DELAY_MS);
+    const unitHtml = await fetchPage(`${url}%5c${unit.slug}`);
+    for (const pdf of parsePdfLinksFromHtml(unitHtml, unit.slug)) {
+      pdfs.push({ ...pdf, reportType: "unit", unitName: unit.name });
+    }
+  }
+  return pdfs;
 }
 
 /**
@@ -414,6 +434,11 @@ async function crawlYear(year: number, force: boolean) {
   console.log(`  Found ${areas.length} areas`);
 
   for (const area of areas) {
+    // City-wide summary areas ("- Göteborg kommunala totalt -") hold no schools
+    if (/\btotalt?\b|\(total\)/i.test(area.name)) {
+      console.log(`    ${area.name}: summary area, skipping`);
+      continue;
+    }
     // Derive report category from catPath (BARN__FÖRSKOLA vs FÖRÄLDRAR__FÖRSKOLA)
     const reportCategory = /f.r.ldrar/i.test(decodeURIComponent(area.catPath)) ? 'foralder' : 'barn';
 

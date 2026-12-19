@@ -29,10 +29,26 @@ export async function findOrCreateSchool(
 
   // 2. Look up schools by dedup key
   let schoolId: number;
-  const schoolResult = await query(
+  let schoolResult = await query(
     `SELECT id FROM schools WHERE LOWER(COALESCE(address, clean_name)) = LOWER($1)`,
     [dedupKey],
   );
+
+  // 2b. Geocoded schools get an address that becomes their dedup key, so a
+  // name-only key never matches them again. Fall back to an exact match on the
+  // clean name or a previously seen name variant (most recently reported first).
+  if (schoolResult.rows.length === 0 && !address) {
+    schoolResult = await query(
+      `SELECT s.id
+         FROM schools s
+        WHERE LOWER(s.clean_name) = LOWER($1)
+           OR EXISTS (SELECT 1 FROM school_name_variants v
+                       WHERE v.school_id = s.id AND LOWER(v.original_name) = LOWER($2))
+        ORDER BY (SELECT MAX(year) FROM pdf_reports r WHERE r.school_id = s.id) DESC NULLS LAST
+        LIMIT 1`,
+      [cleanName, originalName],
+    );
+  }
 
   if (schoolResult.rows.length > 0) {
     schoolId = schoolResult.rows[0].id;
