@@ -20,7 +20,9 @@
 
 - Listing: `https://enkater.goteborg.se/ListEnkater.aspx?kat={path}`
 - Path separator: `%5c` (backslash)
-- Preschool category: `BARN__F%c3%96RSKOLA`
+- Preschool category: `BARN__F%c3%96RSKOLA` (≤2024); renamed `UTBILDNING_Föräldrar och barn om förskolan` in the 2026 site redesign — the crawler matches any category whose link text contains "förskola"
+- Since the redesign, unit (avdelning) reports live in sub-folders of each school page, and hrefs are raw UTF-8; `normalizePdfUrl()` keeps `pdf_url` (the dedup key) in the old lowercase-percent-encoded form
+- The site truncates long file names to ~32 chars; a truncated school name is still the school's own report
 - PDF URLs use backslashes in href attributes
 
 ## Pipeline: Full Setup from Scratch
@@ -96,6 +98,12 @@ npm run geocode:import
 
 For schools you can't find an address for, you can update coordinates directly in the database or use the admin tool (`cd admin && npm run dev`).
 
+### Step 4b: Check for renamed schools
+
+After crawling a new year, list schools that appear for the first time and merge
+any that are really existing schools under a new name (see
+`pipeline/src/migrations/003-*.sql` / `004-*.sql` for the `merge_school()` pattern).
+
 ### Step 5: Export
 
 ```bash
@@ -120,6 +128,7 @@ Regenerates all JSON files in `frontend/public/data/`. Run this after any databa
 | `npm run geocode:missing` | Export TSV of schools missing coordinates |
 | `npm run geocode:import` | Import manually filled addresses from TSV, geocode them |
 | `npm run geocode:validate` | Re-check address-based geocodes with structured search |
+| `npm run validate:export` | Validate published JSON (invariants + PDF spot check) — run before pushing data |
 | `npm run test` | Run parser + normalize tests |
 | `npm run typecheck` | TypeScript type checking |
 
