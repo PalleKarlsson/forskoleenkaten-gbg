@@ -254,7 +254,10 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
       const o = own.get(`${s.id}|${y}|${m.question}`);
       if (o == null) continue;
       checked++;
-      if (!near(o, hv, 0.011)) {
+      // 2025+ reports are weighted ("uppskalning") and recompute earlier years on
+      // that basis, so small shifts against the original unweighted report are expected.
+      const tol = s.year >= 2025 && Number(y) < 2025 ? 0.08 : 0.011;
+      if (!near(o, hv, tol)) {
         bad++;
         eBad[`${s.year}←${y}`] = (eBad[`${s.year}←${y}`] ?? 0) + 1;
         if (bad <= 40) add({ check: "E", sev: "warn", msg: `history ${y}=${hv} but ${y} report says ${o}: "${m.question.slice(0, 50)}"`, year: s.year, reportId: d.id, school: s.name });

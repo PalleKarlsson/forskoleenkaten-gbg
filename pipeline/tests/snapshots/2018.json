@@ -12,7 +12,7 @@
     "means": [
       {
         "questionText": "förskolan är rolig, trygg och lärorik för alla barn",
-        "questionArea": "Inflytande",
+        "questionArea": "Trygghet och trivsel",
         "meanGr": 5.8,
         "meanGoteborg": 5.7,
         "meanDistrict": 5.6,
@@ -82,7 +82,7 @@
       },
       {
         "questionText": "barnen har möjlighet att ingå i mindre och större grupper",
-        "questionArea": "Inflytande",
+        "questionArea": "Utveckling och lärande",
         "meanGr": 5.5,
         "meanGoteborg": 5.5,
         "meanDistrict": 5.4,
@@ -110,7 +110,7 @@
       },
       {
         "questionText": "barnen lär sig hur man fungerar tillsammans i en grupp",
-        "questionArea": "Inflytande",
+        "questionArea": "Trygghet och trivsel",
         "meanGr": 5.8,
         "meanGoteborg": 5.8,
         "meanDistrict": 5.6,
@@ -138,7 +138,7 @@
       },
       {
         "questionText": "barnen kan byta mellan olika aktiviteter under dagen",
-        "questionArea": "Inflytande",
+        "questionArea": "Utveckling och lärande",
         "meanGr": 5.6,
         "meanGoteborg": 5.6,
         "meanDistrict": 5.5,
@@ -152,7 +152,7 @@
       },
       {
         "questionText": "barnen har möjlighet att utveckla språket",
-        "questionArea": "Inflytande",
+        "questionArea": "Utveckling och lärande",
         "meanGr": 5.7,
         "meanGoteborg": 5.6,
         "meanDistrict": 5.4,

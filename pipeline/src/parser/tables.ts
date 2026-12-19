@@ -427,11 +427,48 @@ function parseMeanRows5Point(text: string): { rows: MeanRow[]; historicalYears: 
  * - One decimal precision (5.6 not 5.67)
  * - Percentage values (10%, 20%) appear before mean values on same line
  */
+/**
+ * 2016–2018 reports list each area's questions on a "Beskrivning av
+ * frågeområden" page (2018: two columns side by side); the results pages carry
+ * no area headers. Build question → area from that page.
+ */
+export function areaMapFrom7PointOverview(lines: string[]): (question: string) => string | null {
+  const key = (q: string) => cleanQuestionText(q).toLowerCase().replace(/[^a-zåäö]/g, "").slice(0, 28);
+  const map = new Map<string, string>();
+  const columns: { start: number; area: string }[] = [];
+  for (const line of lines) {
+    if (/Resultat\s+per\s+fråga/i.test(line)) break;
+    for (const m of line.matchAll(/\S(?:.*?\S)?(?=\s{3,}|\s*$)/g)) {
+      const seg = m[0];
+      const start = m.index ?? 0;
+      const upper = seg.toUpperCase();
+      const area = QUESTION_AREA_PATTERNS_7POINT.find((a) => upper === a);
+      if (area) {
+        const existing = columns.find((c) => Math.abs(c.start - start) < 25);
+        if (existing) existing.area = area;
+        else columns.push({ start, area });
+        continue;
+      }
+      if (columns.length === 0 || seg.length < 15 || /\d/.test(seg) || !/^[A-ZÅÄÖ][a-zåäö]/.test(seg)) continue;
+      const col = columns.reduce((best, c) => (Math.abs(c.start - start) < Math.abs(best.start - start) ? c : best));
+      if (Math.abs(col.start - start) > 25) continue;
+      map.set(key(seg), mapAreaName(col.area));
+    }
+  }
+  return (question: string) => {
+    const k = key(question);
+    if (map.has(k)) return map.get(k)!;
+    for (const [mk, area] of map) if (mk.length >= 20 && (k.startsWith(mk) || mk.startsWith(k))) return area;
+    return null;
+  };
+}
+
 function parseMeanRows7Point(text: string): { rows: MeanRow[]; historicalYears: number[] } {
   const lines = text.split("\n");
   const rows: MeanRow[] = [];
   let currentArea = "";
   let historicalYears: number[] = [];
+  const areaOf = areaMapFrom7PointOverview(lines);
 
   // Number regex for 7-point format: 1-2 decimal places, NOT followed by % or more digits
   const meanRe = /(\d[.,]\d{1,2})\b(?![\d%])/g;
@@ -636,12 +673,19 @@ function parseMeanRows7Point(text: string): { rows: MeanRow[]; historicalYears: 
 
           meanGoteborg = geoValues.length >= 1 ? (geoValues[geoValues.length - 1] ?? null) : null;
           meanDistrict = geoValues.length >= 2 ? (geoValues[geoValues.length - 2] ?? null) : null;
-          meanSchool = geoValues.length >= 3 ? (geoValues[geoValues.length - 3] ?? null) : null;
+          // The report's own value is the current-year column. In unit reports the
+          // third-from-right column is the parent school ("förskola"), not the unit.
+          meanSchool =
+            histValues.length >= 1
+              ? (histValues[0] ?? null)
+              : geoValues.length >= 3
+                ? (geoValues[geoValues.length - 3] ?? null)
+                : null;
         }
 
         rows.push({
           questionText,
-          questionArea: currentArea,
+          questionArea: areaOf(questionText) ?? currentArea,
           meanGr,
           meanGoteborg,
           meanDistrict,
