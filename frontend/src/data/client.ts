@@ -103,6 +103,8 @@ export interface RelatedReport {
   reportType: string;
   unitName: string | null;
   schoolName: string;
+  /** 2007–2011 had separate children's ("barn") and parents' ("foralder") surveys */
+  category?: string | null;
 }
 
 export interface SchoolDetail {
@@ -113,6 +115,8 @@ export interface SchoolDetail {
   year: number;
   reportType: string;
   unitName: string | null;
+  reportCategory?: string | null;
+  scale?: string;
   pdfUrl: string;
   metadata: {
     responseRate: number | null;

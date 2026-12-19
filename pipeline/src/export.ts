@@ -284,7 +284,7 @@ async function exportDetails() {
   // For crawler units: siblings share the same school_id
   // For XLS units: linked via parent_school_id on pdf_reports
   const reportsBySchoolId = new Map<string, Array<{
-    reportId: number; reportType: string; unitName: string | null; schoolName: string;
+    reportId: number; reportType: string; unitName: string | null; schoolName: string; category: string | null;
   }>>();
   for (const r of reports.rows) {
     const key = `${r.school_id}-${r.year}`;
@@ -294,12 +294,13 @@ async function exportDetails() {
       reportType: r.report_type,
       unitName: cleanUnitName(r.unit_name),
       schoolName: r.school_name,
+      category: r.report_category,
     });
   }
 
   // Map parent_school_id → child reports for XLS units
   const xlsParentToChildren = new Map<string, Array<{
-    reportId: number; reportType: string; unitName: string | null; schoolName: string;
+    reportId: number; reportType: string; unitName: string | null; schoolName: string; category: string | null;
   }>>();
   for (const r of reports.rows) {
     if (r.parent_school_id) {
@@ -310,6 +311,7 @@ async function exportDetails() {
         reportType: r.report_type,
         unitName: cleanUnitName(r.unit_name) || r.school_name,
         schoolName: r.school_name,
+        category: r.report_category,
       });
     }
   }
@@ -387,6 +389,7 @@ async function exportDetails() {
       year: report.year,
       reportType: report.report_type,
       unitName: cleanUnitName(report.unit_name),
+      reportCategory: report.report_category,
       pdfUrl: report.pdf_url,
       scale: scale.label,
       metadata: meta.rows[0]

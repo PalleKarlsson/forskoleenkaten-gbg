@@ -25,7 +25,10 @@ export function SchoolDetail() {
 
   useEffect(() => {
     if (!detail) return;
-    const name = detail.unitName ? `${detail.unitName}, ${detail.schoolName}` : detail.schoolName;
+    const n = (x: string) => x.toLowerCase().replace(/förskolan?|försk\.?|[^a-zåäö0-9]/g, "").slice(0, 14);
+    const name = detail.unitName && !n(detail.schoolName).startsWith(n(detail.unitName)) && !n(detail.unitName).startsWith(n(detail.schoolName))
+      ? `${detail.unitName}, ${detail.schoolName}`
+      : detail.schoolName;
     document.title = `${name} ${detail.year} – Förskoleenkäten Göteborg`;
     return () => {
       document.title = "Förskoleenkäten Göteborg";
@@ -84,7 +87,8 @@ export function SchoolDetail() {
   }, [index, detail]);
 
   const standing = useMemo(() => {
-    if (!index || !detail || detail.unitName) return null;
+    if (!index || !detail) return null;
+    if (detail.reportType === "unit" && index.schools.find((x) => x.id === detail.schoolId && x.year === detail.year)?.reportId !== detail.id) return null;
     const me = index.schools.find((s) => s.id === detail.schoolId && s.year === detail.year);
     if (!me || me.avgMean == null || me.avgNormalized == null) return null;
     const sorted = index.schools
@@ -118,10 +122,22 @@ export function SchoolDetail() {
     });
   };
 
+  // 2007–2009 Excel tables store each school as a "unit" row named after itself
+  const norm = (x: string) => x.toLowerCase().replace(/förskolan?|försk\.?|[^a-zåäö0-9]/g, "");
+  const isSelf = (unit: string | null) => !!unit && (norm(unit).startsWith(norm(detail.schoolName).slice(0, 14)) || norm(detail.schoolName).startsWith(norm(unit).slice(0, 14)));
+  const shownUnit = detail.unitName && !isSelf(detail.unitName) ? detail.unitName : null;
+  const scaleMax = Number(detail.scale?.match(/(\d+)\s*$/)?.[1]) || 5;
+
   // Stable pill order: whole school first, then avdelningar alphabetically
+  const categoryLabel = (c: string | null | undefined) => (c === "foralder" ? "Föräldrarnas svar" : c === "barn" ? "Barnens svar" : "Hela förskolan");
+  const hasBothCategories = new Set([detail.reportCategory, ...(detail.relatedReports ?? []).map((r) => r.category)].filter(Boolean)).size > 1;
+  const wholeLabel = (c: string | null | undefined) => (hasBothCategories ? categoryLabel(c) : "Hela förskolan");
   const reportPills = [
-    { reportId: detail.id, label: detail.unitName || "Hela förskolan", isUnit: !!detail.unitName },
-    ...(detail.relatedReports ?? []).map((r) => ({ reportId: r.reportId, label: r.unitName || "Hela förskolan", isUnit: !!r.unitName })),
+    { reportId: detail.id, label: shownUnit || wholeLabel(detail.reportCategory), isUnit: !!shownUnit },
+    ...(detail.relatedReports ?? []).map((r) => {
+      const u = r.unitName && !isSelf(r.unitName) ? r.unitName : null;
+      return { reportId: r.reportId, label: u || wholeLabel(r.category), isUnit: !!u };
+    }),
   ].sort((x, y) => (x.isUnit === y.isUnit ? x.label.localeCompare(y.label, "sv") : x.isUnit ? 1 : -1));
 
   return (
@@ -135,9 +151,9 @@ export function SchoolDetail() {
           {detail.areaName} · {detail.year}
         </div>
         <h2>
-          {detail.unitName ? (
+          {shownUnit ? (
             <>
-              {detail.unitName} <span className="detail-hero__of">på {detail.schoolName}</span>
+              {shownUnit} <span className="detail-hero__of">på {detail.schoolName}</span>
             </>
           ) : (
             detail.schoolName
@@ -148,7 +164,7 @@ export function SchoolDetail() {
           <p className="detail-standing">
             <span className="school-dot school-dot--inline" style={{ background: standing.color }} />
             <span>
-              Snitt <strong>{standing.mean.toFixed(2)}</strong> av 5 – högre än{" "}
+              Snitt <strong>{standing.mean.toFixed(2)}</strong> av {scaleMax} – högre än{" "}
               <strong>{Math.round(standing.pct * 100)} %</strong> av förskolorna i Göteborg {detail.year}
             </span>
           </p>

@@ -30,6 +30,11 @@ export function About() {
         höga betyg, så även en förskola i den lägsta femtedelen kan ha övervägande nöjda
         vårdnadshavare.
       </p>
+      <p style={p}>
+        Från 2025 redovisar staden uppskalade (viktade) resultat. Då räknas även tidigare år om på
+        samma sätt, så jämförelsevärden för äldre år i en ny rapport kan skilja sig någon hundradel
+        från vad som stod i den årets egen rapport.
+      </p>
 
       <h2 style={h2}>Integritet</h2>
       {GOATCOUNTER_CODE ? (
