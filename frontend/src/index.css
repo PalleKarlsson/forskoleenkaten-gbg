@@ -413,7 +413,16 @@ a {
 
 @media (max-width: 480px) {
   .site-title h1 {
+    font-size: 16px;
+  }
+  .site-title__city {
     display: none;
+  }
+  .site-header {
+    gap: 8px;
+  }
+  .nav-link {
+    padding: 6px 8px;
   }
   .site-github {
     display: none;
@@ -1432,5 +1441,39 @@ a {
   .detail-actions .btn {
     flex: 1;
     justify-content: center;
+  }
+}
+
+.detail-standing {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.detail-standing .school-dot {
+  margin-top: 7px;
+  flex: none;
+}
+
+@media (max-width: 720px) {
+  .detail-actions {
+    flex-direction: column;
+  }
+  .detail-actions .btn {
+    white-space: nowrap;
+  }
+  .area-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .area-card {
+    padding: 10px 10px 12px;
+  }
+  .area-card__value {
+    font-size: 24px;
+  }
+  .area-card__delta {
+    font-size: 12px;
+  }
+  .detail-section > h3 {
+    font-size: 19px;
   }
 }

@@ -121,31 +121,16 @@ export function ComparePicker() {
   }
 
   const sortBtn = (mode: SortMode, label: string) => (
-    <button
-      onClick={() => setSort(mode)}
-      style={{
-        padding: "4px 12px",
-        fontSize: 13,
-        border:
-          sort === mode ? "1px solid var(--accent)" : "1px solid var(--border)",
-        borderRadius: 6,
-        background: sort === mode ? "var(--accent)" : "transparent",
-        color: sort === mode ? "var(--bg)" : "var(--text)",
-        cursor: "pointer",
-        fontWeight: sort === mode ? 600 : 400,
-      }}
-    >
+    <button type="button" onClick={() => setSort(mode)} className={sort === mode ? "active" : undefined} aria-pressed={sort === mode}>
       {label}
     </button>
   );
 
+
   return (
-    <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0" }}>
-      <Link
-        to={`/school/${fromId}`}
-        style={{ color: "var(--accent)", textDecoration: "none" }}
-      >
-        &larr; Tillbaka till {origin.schoolName}
+    <div className="page">
+      <Link to={`/school/${fromId}`} className="back-link">
+        <span aria-hidden="true">←</span> Tillbaka till {origin.schoolName}
       </Link>
 
       <h2 style={{ marginTop: 16, marginBottom: 8 }}>
@@ -206,7 +191,7 @@ export function ComparePicker() {
             color: "var(--text)",
           }}
         />
-        <div style={{ display: "flex", gap: 6 }}>
+        <div className="segmented" role="group" aria-label="Sortera">
           {sortBtn("distance", "Avstånd")}
           {sortBtn("name", "Namn")}
           {sortBtn("area", "Område")}
@@ -300,21 +285,8 @@ export function ComparePicker() {
         <span style={{ color: "var(--muted)", fontSize: 14 }}>
           {selected.size} {selected.size === 1 ? "förskola vald" : "förskolor valda"}
         </span>
-        <button
-          onClick={handleCompare}
-          disabled={selected.size === 0}
-          style={{
-            padding: "8px 20px",
-            fontSize: 14,
-            fontWeight: 600,
-            border: "none",
-            borderRadius: 6,
-            background: selected.size > 0 ? "var(--accent)" : "var(--border)",
-            color: selected.size > 0 ? "var(--bg)" : "var(--muted)",
-            cursor: selected.size > 0 ? "pointer" : "not-allowed",
-          }}
-        >
-          Jämför
+        <button type="button" className="btn" onClick={handleCompare} disabled={selected.size === 0}>
+          Jämför {selected.size > 0 ? selected.size + 1 : ""} förskolor →
         </button>
       </div>
     </div>

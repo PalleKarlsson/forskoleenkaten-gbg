@@ -22,7 +22,8 @@ function NavHeader() {
       <Link to="/" className="site-title" aria-label="Förskoleenkäten Göteborg – startsida">
         <LogoMark />
         <h1>
-          Förskole<em>enkäten</em> Göteborg
+          Förskole<em>enkäten</em>
+          <span className="site-title__city"> Göteborg</span>
         </h1>
       </Link>
       <nav className="site-nav">

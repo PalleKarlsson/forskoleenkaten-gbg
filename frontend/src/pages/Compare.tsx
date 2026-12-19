@@ -44,7 +44,7 @@ export function Compare() {
 
   if (error) {
     return (
-      <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0" }}>
+      <div className="page">
         <Link to="/browse" style={{ color: "var(--accent)", textDecoration: "none" }}>&larr; Tillbaka</Link>
         <h2>Jämför</h2>
         <p style={{ color: "var(--danger)" }}>{error}</p>
@@ -55,10 +55,15 @@ export function Compare() {
   if (loading) return <p style={{ padding: 16 }}>Laddar...</p>;
 
   return (
-    <div style={{ maxWidth: 1200, margin: "0 auto", padding: "16px 16px 0" }}>
-      <Link to="/browse" style={{ color: "var(--accent)", textDecoration: "none" }}>
-        &larr; Tillbaka
-      </Link>
+    <div className="page">
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+        <Link to={`/school/${schools[0].id}`} className="back-link">
+          <span aria-hidden="true">←</span> {schools[0].schoolName}
+        </Link>
+        <Link to={`/compare/build?from=${schools[0].id}`} className="back-link">
+          Ändra urval
+        </Link>
+      </div>
 
       <h2 style={{ marginTop: 16 }}>
         Jämför: {schools.map((s) => s.schoolName).join(" vs ")}
@@ -159,19 +164,10 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div style={{ marginBottom: 32 }}>
-      <h3
-        style={{
-          fontSize: 18,
-          marginBottom: 12,
-          paddingBottom: 8,
-          borderBottom: "1px solid var(--border)",
-        }}
-      >
-        {title}
-      </h3>
+    <section className="card detail-section">
+      <h3>{title}</h3>
       {children}
-    </div>
+    </section>
   );
 }
 

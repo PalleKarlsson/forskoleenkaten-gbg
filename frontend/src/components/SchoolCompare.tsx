@@ -47,8 +47,8 @@ export function SchoolCompare({ schools, colorMap }: Props) {
     },
     xAxis: {
       type: "value",
-      min: 1,
-      max: 5,
+      min: (v: { min: number }) => Math.max(1, Math.floor((v.min - 0.2) * 2) / 2),
+      max: (v: { max: number }) => (v.max > 5 ? 7 : 5),
     },
     yAxis: {
       type: "category",
