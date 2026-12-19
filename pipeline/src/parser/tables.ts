@@ -347,9 +347,10 @@ function parseMeanRows5Point(text: string): { rows: MeanRow[]; historicalYears: 
           const beforeGeo = values.slice(0, Math.max(0, len - 3));
 
           if (beforeGeo.length > numHist) {
-            // Extra value(s) beyond historical years = school-level aggregate
-            // School aggregate is the last value before geographic columns
-            meanSchool = beforeGeo[beforeGeo.length - 1] ?? null;
+            // Unit report: [unit cur] [unit hist…] [parent school] [district] [Göteborg] [GR].
+            // The report's own value is the first column (current year); the extra
+            // value before the geographic columns is the parent school's aggregate.
+            meanSchool = beforeGeo[0] ?? null;
             const histValues = beforeGeo.slice(0, beforeGeo.length - 1);
             for (let j = 0; j < histValues.length && j < numHist; j++) {
               histMeans[String(historicalYears[j])] = histValues[j];

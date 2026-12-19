@@ -392,6 +392,7 @@ async function main() {
   const limit = limitArg ? parseInt(limitArg.split("=")[1], 10) : undefined;
   const yearArg = args.find((a) => /^\d{4}$/.test(a));
   const force = args.includes("--force");
+  const typeArg = args.find((a) => a.startsWith("--type="))?.split("=")[1];
 
   let sql = `
     SELECT id, local_path, year, pdf_url, COALESCE(report_category, 'barn') as report_category
@@ -411,6 +412,10 @@ async function main() {
   if (yearArg) {
     params.push(parseInt(yearArg, 10));
     sql += ` AND year = $${params.length}`;
+  }
+  if (typeArg) {
+    params.push(typeArg);
+    sql += ` AND report_type = $${params.length}`;
   }
 
   sql += " ORDER BY year DESC, id";
