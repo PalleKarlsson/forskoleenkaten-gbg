@@ -124,6 +124,23 @@ function extractRawSlug(href: string): string {
   return parts[parts.length - 1] || "";
 }
 
+/**
+ * Canonical absolute PDF URL. The pre-2026 site served percent-encoded hrefs
+ * with lowercase hex ("F%c3%96RSKOLA", spaces as %20, commas literal); the
+ * redesign serves raw UTF-8 paths. pdf_url is the dedup key, so normalise both
+ * to the original form to keep re-crawls from duplicating every report.
+ */
+export function normalizePdfUrl(href: string): string {
+  const abs = href.startsWith("http") ? href : `${BASE_URL}/${href.replace(/^\/+/, "")}`;
+  let decoded: string;
+  try {
+    decoded = decodeURI(abs);
+  } catch {
+    decoded = abs;
+  }
+  return encodeURI(decoded).replace(/%[0-9A-F]{2}/g, (m) => m.toLowerCase());
+}
+
 /** Filter out breadcrumb and navigation links */
 function isContentLink(link: { name: string; href: string }): boolean {
   if (!link.href.includes("ListEnkater.aspx")) return false;
@@ -237,9 +254,7 @@ function parsePdfLinksFromHtml(
     .map((l) => {
       // Normalize URL: backslashes to forward slashes, encode properly
       const pdfPath = l.href.replace(/\\/g, "/");
-      const pdfUrl = pdfPath.startsWith("http")
-        ? pdfPath
-        : `${BASE_URL}/${pdfPath}`;
+      const pdfUrl = normalizePdfUrl(pdfPath);
 
       // Determine report type from filename
       const filename = decodeURIComponent(pdfPath.split("/").pop() || "");
@@ -251,14 +266,20 @@ function parsePdfLinksFromHtml(
       let reportType = "school";
       let unitName: string | null = null;
 
+      const baseLower = baseName.toLowerCase();
+      const slugLower = decodedSchoolSlug.toLowerCase();
       if (filename.includes("(total)")) {
         reportType = "total";
-      } else if (
-        baseName.toLowerCase() !== decodedSchoolSlug.toLowerCase() &&
-        !baseName.toLowerCase().startsWith(decodedSchoolSlug.toLowerCase())
-      ) {
+      } else if (baseLower !== slugLower && !baseLower.startsWith(slugLower)) {
         reportType = "unit";
         unitName = baseName;
+      } else if (baseLower.startsWith(slugLower)) {
+        // 2024: "Albotorget 5 förskola, Junibacken.pdf" — school name + unit suffix
+        const suffix = baseName.slice(decodedSchoolSlug.length).replace(/^[\s,–-]+/, "").trim();
+        if (suffix) {
+          reportType = "unit";
+          unitName = suffix;
+        }
       }
 
       return { name: l.name, url: pdfUrl, reportType, unitName };
@@ -366,7 +387,7 @@ async function discoverAreaPdfs(
 
   for (const l of pdfLinks) {
     const pdfPath = l.href.replace(/\\/g, "/");
-    const pdfUrl = pdfPath.startsWith("http") ? pdfPath : `${BASE_URL}/${pdfPath}`;
+    const pdfUrl = normalizePdfUrl(pdfPath);
 
     // Skip PDFs in the 2__RAPPORTER summary directory
     if (pdfPath.includes("2__RAPPORTER") || pdfPath.includes("2__rapporter")) {
@@ -515,7 +536,7 @@ async function crawlYear(year: number, force: boolean) {
 
         for (const l of areaPdfLinks) {
           const pdfPath = l.href.replace(/\\/g, "/");
-          const pdfUrl = pdfPath.startsWith("http") ? pdfPath : `${BASE_URL}/${pdfPath}`;
+          const pdfUrl = normalizePdfUrl(pdfPath);
 
           if (pdfPath.includes("2__RAPPORTER") || pdfPath.includes("2__rapporter")) continue;
 

@@ -81,6 +81,7 @@ export function mergeHorizontal(items: TextItem[], gap = 5): TextItem[] {
 /** Clean question text — remove leading ellipsis, normalize whitespace, truncate if needed */
 export function cleanQuestionText(text: string): string {
   let cleaned = text
+    .replace(/^\*+\s*/, "")          // "*" changed / "**" new-question markers (2025+)
     .replace(/^[…\u2026]+\s*/, "")  // Unicode ellipsis
     .replace(/^\.{2,}\s*/, "")       // ASCII dots
     .replace(/\s+/g, " ")

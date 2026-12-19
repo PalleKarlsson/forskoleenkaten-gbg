@@ -110,7 +110,13 @@ function parseMetadata(text: string): TableMetadata {
   const normalized = text.replace(/\n/g, " ");
 
   // "XX vårdnadshavare av YY" (2016-2025)
-  const respMatch = normalized.match(/(\d+)\s+vårdnadshavare\s+av\s+(\d+)/);
+  // In the two-column 2024+ layout the sentence can wrap so that "av YY" lands
+  // on the next line after left-column text: "...14 vårdnadshavare\n<left col>   av 23"
+  const respMatch =
+    normalized.match(/(\d+)\s+vårdnadshavare\s+av\s+(\d+)/) ??
+    text.match(/(\d+)\s+vårdnadshavare\s*\n[^\n]*?\s{3,}av\s+(\d+)\b/) ??
+    // 2026: "...bygger på svar från 46\n<left col>   vårdnadshavare av 109"
+    text.match(/svar\s+från\s+(\d+)\s*\n[^\n]*?\s{3,}vårdnadshavare\s+av\s+(\d+)\b/);
   if (respMatch) {
     meta.respondents = parseInt(respMatch[1], 10);
     meta.totalInvited = parseInt(respMatch[2], 10);
@@ -315,7 +321,10 @@ function parseMeanRows5Point(text: string): { rows: MeanRow[]; historicalYears: 
         if (columnLayout === "gr-first") {
           // gr-first layout: [GR] [Göteborg] [District] [School] [Unit?] [year1] [year2] ...
           // Geographic columns are at the START, historical years at the END
-          const histStart = values.length - numHist;
+          // New questions have no history: the row holds only the geographic
+          // columns, so don't map them onto the year columns.
+          const histCount = values.length - numHist >= 4 ? numHist : 0;
+          const histStart = values.length - histCount;
           meanGr = values[0] ?? null;
           meanGoteborg = values.length >= 2 ? (values[1] ?? null) : null;
           meanDistrict = values.length >= 3 ? (values[2] ?? null) : null;
@@ -325,7 +334,7 @@ function parseMeanRows5Point(text: string): { rows: MeanRow[]; historicalYears: 
           // unit reports gave every unit its parent school's numbers.
           const ownIdx = histStart - 1 >= 3 ? histStart - 1 : 3;
           meanSchool = values.length > ownIdx ? (values[ownIdx] ?? null) : null;
-          for (let j = 0; j < numHist; j++) {
+          for (let j = 0; j < histCount; j++) {
             histMeans[String(historicalYears[j])] = values[histStart + j];
           }
         } else {
@@ -385,7 +394,8 @@ function parseMeanRows5Point(text: string): { rows: MeanRow[]; historicalYears: 
       }
 
       pendingQuestionText = "";
-    } else if (trimmed.startsWith("\u2026") || trimmed.startsWith("…") || trimmed.startsWith("...")) {
+    } else if (/^\**\s*(\u2026|\.\.\.)/.test(trimmed)) {
+      // "…question" — optionally prefixed by "*" (changed) or "**" (new question)
       pendingQuestionText = trimmed;
     } else if (inTable && numericCount === 0 && trimmed.length > 10
         && /^[A-ZÅÄÖ]/.test(trimmed)
