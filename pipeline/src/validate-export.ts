@@ -363,7 +363,7 @@ async function pdfSpotCheck(n: number) {
   const candidates = reports.filter((d) => d.year >= 2020 && scaleOf(d).max === 5 && d.means.length > 0);
   const sample = candidates.sort(() => Math.random() - 0.5).slice(0, n);
   const paths = await query(`SELECT id, local_path FROM pdf_reports WHERE id = ANY($1)`, [sample.map((d) => d.id)]);
-  const pathOf = new Map<number, string>(paths.rows.map((r: { id: number; local_path: string }) => [r.id, r.local_path]));
+  const pathOf = new Map<number, string>(paths.rows.map((r) => [r.id as number, r.local_path as string]));
   let rows = 0, found = 0, reportsOk = 0;
   for (const d of sample) {
     const p = pathOf.get(d.id);
