@@ -17,6 +17,7 @@ import {
   UNIT_AREA_NAMES_LPFO,
 } from "./charts.js";
 import { parseXlsFile } from "./xls.js";
+import { extractResponseBars, mergeDistributions } from "./bars.js";
 import { findOrCreateSchool } from "../school-helpers.js";
 
 async function getOrCreateQuestionArea(
@@ -138,7 +139,13 @@ async function parseSinglePdf(reportId: number, pdfPath: string) {
       meansMap.set(row.questionText, row.meanSchool);
     }
   }
-  const distributions = parseResponseDistributions(layoutText, meansMap);
+  // Text labels miss small segments and can be mis-assigned; the bar geometry
+  // (verified against every printed label) is authoritative where available.
+  const { rows: distributions } = mergeDistributions(
+    parseResponseDistributions(layoutText, meansMap),
+    /\.pdf$/i.test(pdfPath) ? extractResponseBars(pdfPath) : [],
+    tableData.means.map((m) => m.questionText),
+  );
   for (const dist of distributions) {
     // Try to find matching question
     const qResult = await query(
