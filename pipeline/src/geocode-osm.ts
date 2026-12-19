@@ -36,18 +36,32 @@ async function fetchOsmKindergartens(): Promise<
     out center;
   `;
 
-  const res = await fetch("https://overpass-api.de/api/interpreter", {
-    method: "POST",
-    body: `data=${encodeURIComponent(overpassQuery)}`,
-    // Overpass rejects requests without an identifying User-Agent (HTTP 406)
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": "forskoleenkaten-gbg/0.1 (https://github.com/PalleKarlsson/forskoleenkaten-gbg)",
-      Accept: "application/json",
-    },
-  });
-
-  if (!res.ok) throw new Error(`Overpass API HTTP ${res.status}`);
+  // The main instance is often overloaded (502/504); fall back to public mirrors
+  const endpoints = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+  ];
+  let res: Response | null = null;
+  for (const url of endpoints) {
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        body: `data=${encodeURIComponent(overpassQuery)}`,
+        // Overpass rejects requests without an identifying User-Agent (HTTP 406)
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "forskoleenkaten-gbg/0.1 (https://github.com/PalleKarlsson/forskoleenkaten-gbg)",
+          Accept: "application/json",
+        },
+      });
+      if (res.ok) break;
+      console.log(`  ${url}: HTTP ${res.status}, trying next mirror`);
+    } catch (err) {
+      console.log(`  ${url}: ${err}, trying next mirror`);
+    }
+  }
+  if (!res || !res.ok) throw new Error(`Overpass API HTTP ${res?.status ?? "unreachable"}`);
   const data: { elements: OsmElement[] } = await res.json();
 
   const results: Array<{ name: string; operator: string; lat: number; lng: number }> = [];
