@@ -83,7 +83,10 @@ function AreaChart({ group, showGender }: { group: AreaGroup; showGender: boolea
   const labels = group.entries.map((e) => e.question);
   const labelWidth = typeof window !== "undefined" && window.innerWidth < 600 ? 120 : 200;
   const barHeight = showGender ? 28 : 18;
-  const rowHeight = showGender ? barHeight * 3 + 20 : barHeight + 24;
+  // Long questions wrap to several lines at the label width; give rows room for them
+  const charsPerLine = labelWidth / 6.2;
+  const maxLines = Math.max(1, ...labels.map((l) => Math.ceil(l.length / charsPerLine)));
+  const rowHeight = Math.max(showGender ? barHeight * 3 + 20 : barHeight + 24, maxLines * 14 + 10);
   const height = Math.max(150, group.entries.length * rowHeight + 80);
 
   const series: object[] = [
