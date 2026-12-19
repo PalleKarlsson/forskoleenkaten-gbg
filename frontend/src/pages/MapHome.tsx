@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import { loadIndex } from "../data/client.ts";
@@ -18,8 +18,9 @@ const NO_DATA_COLOR = "#484f58";
  * Most schools score high in absolute terms (median ~83/100), so a fixed
  * threshold paints nearly every marker green. Colour by percentile instead.
  */
-function percentileColor(value: number | null, sorted: number[]): string {
-  if (value === null || sorted.length === 0) return NO_DATA_COLOR;
+/** Share of the year's schools scoring strictly lower (0..1), or null without data. */
+function percentileRank(value: number | null, sorted: number[]): number | null {
+  if (value === null || sorted.length === 0) return null;
   let lo = 0;
   let hi = sorted.length;
   while (lo < hi) {
@@ -27,7 +28,12 @@ function percentileColor(value: number | null, sorted: number[]): string {
     if (sorted[mid] < value) lo = mid + 1;
     else hi = mid;
   }
-  const pct = lo / sorted.length;
+  return lo / sorted.length;
+}
+
+function percentileColor(value: number | null, sorted: number[]): string {
+  const pct = percentileRank(value, sorted);
+  if (pct === null) return NO_DATA_COLOR;
   return BAND_COLORS[Math.min(BAND_COLORS.length - 1, Math.floor(pct * BAND_COLORS.length))];
 }
 
@@ -74,7 +80,12 @@ function MapController({ center, zoom }: { center: [number, number] | null; zoom
 
 export function MapHome() {
   const [index, setIndex] = useState<Index | null>(null);
-  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlYear = Number(searchParams.get("ar")) || null;
+  const [latestYear, setLatestYear] = useState<number | null>(null);
+  const selectedYear = urlYear ?? latestYear;
+  const setSelectedYear = (year: number) =>
+    setSearchParams(year === latestYear ? {} : { ar: String(year) }, { replace: true });
   const [error, setError] = useState<string | null>(null);
   const [addressInput, setAddressInput] = useState("");
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -90,7 +101,7 @@ export function MapHome() {
       .then((data) => {
         setIndex(data);
         const latest = Math.max(...data.schools.map((s) => s.year));
-        if (Number.isFinite(latest)) setSelectedYear(latest);
+        if (Number.isFinite(latest)) setLatestYear(latest);
       })
       .catch((err) => setError(err.message));
   }, []);
@@ -295,9 +306,21 @@ export function MapHome() {
                 <br />
                 {s.avgMean !== null && (
                   <span style={{ fontSize: 13 }}>
-                    Snitt: {s.avgMean.toFixed(2)} · {s.respondents ?? "?"} svar
+                    Snitt: {s.avgMean.toFixed(2)}
+                    {s.respondents != null && ` · ${s.respondents} svar`}
                   </span>
                 )}
+                {(() => {
+                  const pct = percentileRank(s.avgNormalized ?? null, sortedScores);
+                  return pct === null ? null : (
+                    <>
+                      <br />
+                      <span style={{ fontSize: 12, color: "#8b949e" }}>
+                        Högre snitt än {Math.round(pct * 100)} % av förskolorna {selectedYear}
+                      </span>
+                    </>
+                  );
+                })()}
                 {userLocation && (
                   <>
                     <br />
