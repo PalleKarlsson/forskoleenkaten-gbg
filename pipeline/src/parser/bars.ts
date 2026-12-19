@@ -165,8 +165,11 @@ export function barsOnPage(pageSvg: string, pageHtml: string): BarRow[] {
   const words = parseWords(pageHtml);
   // Some reports draw the legend as an image; fall back to the known palettes
   // when the legend text is present (rows are still checked against labels).
+  // Never on the "Högst andel …" pages, whose bars use combined categories
+  // ("Instämmer + Instämmer helt") in the same colours.
+  const pageText = words.map((w) => w.text).join(" ");
   const legend = legendMap(rects, words) ??
-    (/Instämmer inte alls/.test(words.map((w) => w.text).join(" ")) ? KNOWN_PALETTE : null);
+    (/Instämmer inte alls/.test(pageText) && !/\+/.test(pageText) && !/Högst\s+andel/i.test(pageText) ? KNOWN_PALETTE : null);
   if (!legend) return [];
 
   const segs = rects.filter((r) => legend.has(r.color) && r.h >= 4 && r.h <= 60 && !(r.w < 9 && Math.abs(r.w - r.h) < 1));
