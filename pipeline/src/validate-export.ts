@@ -165,6 +165,7 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
   };
   const report = (name: string, map: Map<string, Map<number, number[]>>) => {
     let groups = 0, inconsistent = 0, outlierReports = 0;
+    const byGroup: Record<string, number> = {};
     for (const [k, vm] of map) {
       groups++;
       if (vm.size <= 1) continue;
@@ -175,6 +176,8 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
       const n = others.reduce((a, [, ids]) => a + ids.length, 0);
       inconsistent++;
       outlierReports += n;
+      const grp = k.split("|").slice(0, name === "district" ? 2 : 1).join(" ");
+      byGroup[grp] = (byGroup[grp] ?? 0) + 1;
       if (inconsistent <= 25) {
         const ex = others.slice(0, 3).map(([v, ids]) => `${v}×${ids.length} (e.g. #${ids[0]})`).join(", ");
         add({ check: "C", sev: "warn", msg: `${name} not constant for ${k.slice(0, 90)}: mode ${mode}×${modeIds.length}; others ${ex}` });
@@ -183,6 +186,7 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
     stats[`C.${name}.groups`] = groups;
     stats[`C.${name}.inconsistentGroups`] = inconsistent;
     stats[`C.${name}.outlierValues`] = outlierReports;
+    stats[`C.${name}.byGroup`] = JSON.stringify(byGroup);
   };
   report("GR", byKey((d, m) => [`${d.year}|${m.question}`, m.gr]));
   report("Göteborg", byKey((d, m) => [`${d.year}|${m.question}`, m.goteborg]));
@@ -193,6 +197,7 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
 {
   let checked = 0, bad = 0;
   const diffs: number[] = [];
+  const dBad: Record<string, number> = {};
   for (const d of reports) {
     if (d.year < 2019 || scaleOf(d).max !== 5) continue;
     const means = new Map(d.means.map((m) => [m.question, m.school]));
@@ -208,6 +213,7 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
       diffs.push(diff);
       if (diff > 0.2) {
         bad++;
+        dBad[`${d.year} ${d.reportType}`] = (dBad[`${d.year} ${d.reportType}`] ?? 0) + 1;
         if (bad <= 40) add({ check: "D", sev: "warn", msg: `mean ${mean} vs ${calc.toFixed(2)} from distribution: "${r.question.slice(0, 60)}"`, year: d.year, reportId: d.id, school: d.schoolName });
       }
     }
@@ -215,12 +221,14 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
   diffs.sort((a, b) => a - b);
   stats["D.checked"] = checked;
   stats["D.diff>0.2"] = bad;
+  stats["D.byYear"] = JSON.stringify(dBad);
   stats["D.medianDiff"] = diffs.length ? diffs[Math.floor(diffs.length / 2)].toFixed(3) : "-";
   stats["D.p95Diff"] = diffs.length ? diffs[Math.floor(diffs.length * 0.95)].toFixed(3) : "-";
 }
 
 // ── E. History vs the school's own earlier report ──
 {
+  const eBad: Record<string, number> = {};
   const own = new Map<string, number>(); // schoolId|year|question → school mean (school reports)
   for (const s of index.schools) {
     const d = s.reportId ? detail(s.reportId) : null;
@@ -238,12 +246,14 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
       checked++;
       if (!near(o, hv, 0.011)) {
         bad++;
+        eBad[`${s.year}←${y}`] = (eBad[`${s.year}←${y}`] ?? 0) + 1;
         if (bad <= 40) add({ check: "E", sev: "warn", msg: `history ${y}=${hv} but ${y} report says ${o}: "${m.question.slice(0, 50)}"`, year: s.year, reportId: d.id, school: s.name });
       }
     }
   }
   stats["E.checked"] = checked;
   stats["E.mismatch"] = bad;
+  stats["E.byYear"] = JSON.stringify(eBad);
 }
 
 // ── F. Index summary vs detail ──
