@@ -219,6 +219,17 @@ function parseMeanRows5Point(text: string): { rows: MeanRow[]; historicalYears: 
     }
   }
 
+  // Widest data row in the document: geographic columns + history columns.
+  // Lets rows without history (new questions) be read correctly when a report
+  // has a single history column (5 values could be school+1 year or unit+0).
+  let maxRowValues = 0;
+  for (const l of lines) {
+    // stop at the per-unit area table (6 values/row); skip its table-of-contents entry
+    if (/(Fr.geomr.de|Medelv.rde) per enhet/i.test(l) && !/\s+\d{1,3}\s*$/.test(l.trim())) break;
+    const n = (l.match(/\d[.,]\d{2}\b|-(?=\s{2,}|\s*$)/g) ?? []).length;
+    if (n >= 3 && n <= 12 && /\d[.,]\d{2}/.test(l)) maxRowValues = Math.max(maxRowValues, n);
+  }
+
   const pageHeaderRe = /\|.*[Ss]varsfrekvens/;
   let inTable = false;
   let pendingQuestionText = "";
@@ -323,7 +334,8 @@ function parseMeanRows5Point(text: string): { rows: MeanRow[]; historicalYears: 
           // Geographic columns are at the START, historical years at the END
           // New questions have no history: the row holds only the geographic
           // columns, so don't map them onto the year columns.
-          const histCount = values.length - numHist >= 4 ? numHist : 0;
+          const geoCols = Math.min(5, Math.max(4, maxRowValues - numHist));
+          const histCount = values.length - numHist >= geoCols ? numHist : 0;
           const histStart = values.length - histCount;
           meanGr = values[0] ?? null;
           meanGoteborg = values.length >= 2 ? (values[1] ?? null) : null;

@@ -28,6 +28,18 @@ async function writeJson(path: string, data: unknown) {
   await writeFile(path, JSON.stringify(data));
 }
 
+function distributionSumsOk(r: Record<string, number | null>): boolean {
+  const sum = ["pct_strongly_agree", "pct_agree", "pct_neither", "pct_disagree", "pct_strongly_disagree", "pct_dont_know"]
+    .reduce((a, k) => a + (r[k] ?? 0), 0);
+  return sum >= 85 && sum <= 105;
+}
+
+function plausibleDistribution(d: Record<string, number> | null): Record<string, number> | null {
+  if (!d || Object.keys(d).length === 0) return d;
+  const sum = Object.values(d).reduce((a, b) => a + b, 0);
+  return sum >= 90 && sum <= 110 ? d : {};
+}
+
 function positiveShare(r: { pct_agree?: number | null; pct_strongly_agree?: number | null } | undefined): number | null {
   if (!r || (r.pct_agree == null && r.pct_strongly_agree == null)) return null;
   return Math.round((r.pct_agree ?? 0) + (r.pct_strongly_agree ?? 0));
@@ -68,7 +80,7 @@ async function exportIndex() {
             pr.school_id, pr.id as report_id, pr.year, pr.report_category,
             (SELECT AVG(qm2.mean_school) FROM question_means qm2
              JOIN questions q2 ON q2.id = qm2.question_id
-             WHERE qm2.pdf_report_id = pr.id AND q2.text NOT LIKE 'NKI %') as avg_mean,
+             WHERE qm2.pdf_report_id = pr.id AND q2.text NOT LIKE 'NKI %' AND q2.text ~* '[a-zåäö]{3}') as avg_mean,
             rm.respondents, rm.response_rate
      FROM pdf_reports pr
      LEFT JOIN report_metadata rm ON rm.pdf_report_id = pr.id
@@ -98,7 +110,7 @@ async function exportIndex() {
     `SELECT pr.id as report_id, pr.school_id, pr.year, pr.unit_name, pr.report_category,
             (SELECT AVG(qm2.mean_school) FROM question_means qm2
              JOIN questions q2 ON q2.id = qm2.question_id
-             WHERE qm2.pdf_report_id = pr.id AND q2.text NOT LIKE 'NKI %') as avg_mean,
+             WHERE qm2.pdf_report_id = pr.id AND q2.text NOT LIKE 'NKI %' AND q2.text ~* '[a-zåäö]{3}') as avg_mean,
             rm.respondents, rm.response_rate
      FROM pdf_reports pr
      LEFT JOIN report_metadata rm ON rm.pdf_report_id = pr.id
@@ -397,12 +409,14 @@ async function exportDetails() {
             responseRate: meta.rows[0].response_rate,
             respondents: meta.rows[0].respondents,
             totalInvited: meta.rows[0].total_invited,
-            birthYearDistribution: meta.rows[0].birth_year_distribution,
-            childGenderDistribution: meta.rows[0].child_gender_distribution,
-            parentGenderDistribution: meta.rows[0].parent_gender_distribution,
+            birthYearDistribution: plausibleDistribution(meta.rows[0].birth_year_distribution),
+            childGenderDistribution: plausibleDistribution(meta.rows[0].child_gender_distribution),
+            parentGenderDistribution: plausibleDistribution(meta.rows[0].parent_gender_distribution),
           }
         : null,
-      means: means.rows.map((m) => ({
+      // 2007–08 parent Excel files contain a difference table whose rows ("0",
+      // "-6.67") were parsed as questions; real questions have words.
+      means: means.rows.filter((m) => /[a-zåäö]{3}/i.test(m.question)).map((m) => ({
         question: m.question,
         area: m.area,
         gr: m.mean_gr,
@@ -412,7 +426,9 @@ async function exportDetails() {
         normalized: normalize(m.mean_school, report.year, m.question, detailCategory),
         history: m.historical_means,
       })),
-      responses: responses.rows.map((r) => ({
+      // Only publish distributions that add up: 2016–18 (7-point) text parsing
+      // double-counts categories, and a broken row is worse than none.
+      responses: responses.rows.filter((r) => scale.max !== 7 && distributionSumsOk(r)).map((r) => ({
         question: r.question,
         stronglyAgree: r.pct_strongly_agree,
         agree: r.pct_agree,
