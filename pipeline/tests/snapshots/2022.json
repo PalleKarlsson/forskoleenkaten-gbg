@@ -628,7 +628,7 @@
   ],
   "genderSplits": [
     {
-      "questionText": "nORMER OCH VÄRDEN …mitt barn trivs på förskolan …mitt barn känner sig tryggt på förskolan",
+      "questionText": "mitt barn trivs på förskolan …mitt barn känner sig tryggt på förskolan",
       "pctTotal": 88,
       "pctFlicka": 88,
       "pctPojke": 100
@@ -640,7 +640,7 @@
       "pctPojke": 75
     },
     {
-      "questionText": "respektera varandra …barnen ges lika möjligheter att utvecklas oberoende av kön, etnisk tillhörighet, religion eller funktionsnedsättning Total Observera att det är för få svarande per kön för att något resultat ska visas. 23 Könsuppdelad andel positiva Värdegrund och uppdrag VÄRDEGRUND OCH UPPDRAG",
+      "questionText": "barnen ges lika möjligheter att utvecklas oberoende av kön, etnisk tillhörighet, religion eller funktionsnedsättning Total Observera att det är för få svarande per kön för att något resultat ska visas. 23 Könsuppdelad andel positiva Värdegrund och uppdrag VÄRDEGRUND OCH UPPDRAG",
       "pctTotal": 63,
       "pctFlicka": 100,
       "pctPojke": 84
@@ -664,7 +664,7 @@
       "pctPojke": 88
     },
     {
-      "questionText": "av begrepp, form, mängd och sortering …förståelse för teknik och naturvetenskapliga fenomen, exempelvis genom samtal om kroppen, djur och natur eller genom olika experiment …förståelse för hur egna handlingar kan påverka miljön och bidra till en hållbar utveckling",
+      "questionText": "förståelse för teknik och naturvetenskapliga fenomen, exempelvis genom samtal om kroppen, djur och natur eller genom olika experiment …förståelse för hur egna handlingar kan påverka miljön och bidra till en hållbar utveckling",
       "pctTotal": 63,
       "pctFlicka": 75,
       "pctPojke": 75

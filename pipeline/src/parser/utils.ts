@@ -81,6 +81,11 @@ export function mergeHorizontal(items: TextItem[], gap = 5): TextItem[] {
 /** Clean question text — remove leading ellipsis, normalize whitespace, truncate if needed */
 export function cleanQuestionText(text: string): string {
   let cleaned = text
+    // A wrapped table-header fragment (school name) sometimes lands in front of
+    // the first question: "montessorif örskola …mitt barn trivs" → keep from "…".
+    // Real questions only have a mid-text ellipsis glued to a word ("med… -").
+    .replace(/^[^…]{1,60}?\s+\**(?=(?:…|\.{3})[\p{L}])/u, "")
+    .replace(/^[^…]{1,60}?\s+(?=Jag\s)/, "")  // same, for "Jag är nöjd…" questions
     .replace(/^\*+\s*/, "")          // "*" changed / "**" new-question markers (2025+)
     .replace(/^[…\u2026]+\s*/, "")  // Unicode ellipsis
     .replace(/^\.{2,}\s*/, "")       // ASCII dots
