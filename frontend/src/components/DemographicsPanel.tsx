@@ -25,7 +25,7 @@ function HorizontalBar({
       textStyle: { fontSize: 14, color: "#e6edf3" },
     },
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, formatter: "{b}: {c}%" },
-    grid: { left: 10, right: 50, top: 40, bottom: 10, containLabel: true },
+    grid: { left: 10, right: 50, top: 40, bottom: 24, containLabel: true },
     xAxis: {
       type: "value",
       max: 100,
@@ -34,7 +34,7 @@ function HorizontalBar({
     yAxis: {
       type: "category",
       data: categories,
-      axisLabel: { color: "#e6edf3", fontSize: 12 },
+      axisLabel: { color: "#e6edf3", fontSize: 12, width: 120, overflow: "break" },
       inverse: true,
     },
     series: [
