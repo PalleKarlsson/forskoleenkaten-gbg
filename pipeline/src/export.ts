@@ -48,7 +48,9 @@ async function exportIndex() {
        JOIN pdf_reports pr ON pr.school_id = s.id
        JOIN areas a ON pr.area_id = a.id
        WHERE pr.area_id IS NOT NULL
-       ORDER BY s.id, a.year DESC, a.name
+       -- Prefer the area of the school's own report: the site sometimes
+       -- cross-lists a unit PDF under a neighbouring area as well.
+       ORDER BY s.id, a.year DESC, (pr.report_type = 'school') DESC, a.name
      ) sub
      ORDER BY year DESC, area_name, clean_name`,
   );
