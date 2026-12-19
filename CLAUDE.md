@@ -128,9 +128,18 @@ Regenerates all JSON files in `frontend/public/data/`. Run this after any databa
 | `npm run geocode:missing` | Export TSV of schools missing coordinates |
 | `npm run geocode:import` | Import manually filled addresses from TSV, geocode them |
 | `npm run geocode:validate` | Re-check address-based geocodes with structured search |
+| `npm run backfill:geometry [year]` | Re-derive answer distributions, gender splits and background charts from PDF bar geometry (no full re-parse) |
+| `npm run parse [year] -- --force --type=unit` | Re-parse only one report type |
 | `npm run validate:export` | Validate published JSON (invariants + PDF spot check) — run before pushing data |
 | `npm run test` | Run parser + normalize tests |
 | `npm run typecheck` | TypeScript type checking |
+
+## Parser notes
+
+- 2019+ answer distributions, gender splits and "Bakgrundsfrågor" are read from the chart **geometry** (`parser/bars.ts`: `pdftocairo -svg` rectangles + `pdftotext -bbox` labels). A row is only used when every printed label agrees with the bar widths. Requires poppler (`pdftocairo`, `pdftotext`).
+- Unit (avdelning) reports show the parent school's column next to the unit's own; the parser must take the unit's column (layouts differ per year — see `tables.ts`).
+- 2016–2018 (7-point) distributions are not published (text parsing double-counts); means are.
+- From 2025 the city publishes weighted ("uppskalning") results and recomputes earlier years, so history columns differ by a few hundredths from the original reports.
 
 ## Database Schema
 
