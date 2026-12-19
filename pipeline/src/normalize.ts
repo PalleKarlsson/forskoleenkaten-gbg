@@ -34,6 +34,17 @@ function titleCaseFromAllCaps(s: string): string {
  * 5. Ensure first letter is capitalized
  * 6. Trim and collapse whitespace
  */
+/**
+ * Display form of a unit (avdelning) name: "NYCKELPIGAN" → "Nyckelpigan",
+ * "01 SKANSEN" → "Skansen". Short acronyms ("ABC") are kept.
+ */
+export function cleanUnitName(name: string | null): string | null {
+  if (!name) return name;
+  let s = name.replace(/\.(pdf|xlsx?)$/i, "").replace(/^\d{1,2}[\s_-]+(?=\D)/, "").replace(/\s+/g, " ").trim();
+  if (isAllCaps(s) && s.replace(/[^A-Za-zÅÄÖåäöÉé]/g, "").length > 3) s = titleCaseFromAllCaps(s);
+  return s;
+}
+
 export function computeCleanName(originalName: string): string {
   let s = originalName.trim();
 

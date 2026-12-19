@@ -321,6 +321,14 @@ async function discoverPdfs(
  * Returns { schoolName, unitName } or null if it's a summary PDF.
  */
 function parseSchoolFromLinkText(linkText: string): { schoolName: string; unitName: string | null } | null {
+  const parsed = parseSchoolFromLinkTextRaw(linkText);
+  if (!parsed) return null;
+  // 2022-2023 link texts end in ".pdf" ("GR, Göteborg, Centrum 1, X förskola, Grodan.pdf")
+  const strip = (v: string) => v.replace(/\.(pdf|xlsx?)$/i, "").trim();
+  return { schoolName: strip(parsed.schoolName), unitName: parsed.unitName ? strip(parsed.unitName) : null };
+}
+
+function parseSchoolFromLinkTextRaw(linkText: string): { schoolName: string; unitName: string | null } | null {
   // Format 1 (2020): "GR-Göteborg-Centrum 1-Albotorget 5-Junibacken_2020.pdf"
   // Dashes as separators, _YYYY suffix
   const dashMatch = linkText.match(/^GR-[^-]+-[^-]+-(.+?)(?:_\d{4})?\.pdf$/i);

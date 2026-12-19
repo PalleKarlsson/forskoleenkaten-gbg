@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { query, ensureSchema } from "./db.js";
 import pool from "./db.js";
-import { getScale, normalize } from "./normalize.js";
+import { getScale, normalize, cleanUnitName } from "./normalize.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(__dirname, "../../frontend/public/data");
@@ -114,7 +114,7 @@ async function exportIndex() {
     const category = row.report_category as 'barn' | 'foralder' | undefined;
     crawlerUnitsMap.get(key)!.push({
       reportId: row.report_id,
-      name: row.unit_name,
+      name: cleanUnitName(row.unit_name) ?? row.unit_name,
       avgMean,
       avgNormalized: avgMean !== null ? normalize(avgMean, row.year, undefined, category) : null,
       respondents: row.respondents,
@@ -285,7 +285,7 @@ async function exportDetails() {
     reportsBySchoolId.get(key)!.push({
       reportId: r.id,
       reportType: r.report_type,
-      unitName: r.unit_name,
+      unitName: cleanUnitName(r.unit_name),
       schoolName: r.school_name,
     });
   }
@@ -301,7 +301,7 @@ async function exportDetails() {
       xlsParentToChildren.get(key)!.push({
         reportId: r.id,
         reportType: r.report_type,
-        unitName: r.unit_name || r.school_name,
+        unitName: cleanUnitName(r.unit_name) || r.school_name,
         schoolName: r.school_name,
       });
     }
@@ -379,7 +379,7 @@ async function exportDetails() {
       areaName: report.area_name,
       year: report.year,
       reportType: report.report_type,
-      unitName: report.unit_name,
+      unitName: cleanUnitName(report.unit_name),
       pdfUrl: report.pdf_url,
       scale: scale.label,
       metadata: meta.rows[0]
@@ -423,7 +423,7 @@ async function exportDetails() {
         pct: i.pct,
       })),
       unitMeans: units.rows.map((u) => ({
-        unit: u.unit_name,
+        unit: cleanUnitName(u.unit_name),
         area: u.area,
         mean: u.mean_value,
       })),
