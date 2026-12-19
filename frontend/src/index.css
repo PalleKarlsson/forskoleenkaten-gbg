@@ -237,3 +237,12 @@ a {
     max-height: 45%;
   }
 }
+
+@media (max-width: 480px) {
+  .site-github {
+    display: none;
+  }
+  .site-nav {
+    gap: 12px;
+  }
+}

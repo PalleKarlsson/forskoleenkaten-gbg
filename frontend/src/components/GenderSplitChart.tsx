@@ -81,6 +81,7 @@ export function GenderSplitChart({ data, means }: Props) {
 
 function AreaChart({ group, showGender }: { group: AreaGroup; showGender: boolean }) {
   const labels = group.entries.map((e) => e.question);
+  const labelWidth = typeof window !== "undefined" && window.innerWidth < 600 ? 120 : 200;
   const barHeight = showGender ? 28 : 18;
   const rowHeight = showGender ? barHeight * 3 + 20 : barHeight + 24;
   const height = Math.max(150, group.entries.length * rowHeight + 80);
@@ -149,10 +150,10 @@ function AreaChart({ group, showGender }: { group: AreaGroup; showGender: boolea
       ? { data: ["Totalt", "Flicka", "Pojke"], bottom: 0, textStyle: { color: "#8b949e" } }
       : undefined,
     grid: {
-      left: 220,
-      right: 60,
+      left: labelWidth + 20,
+      right: 48,
       top: 10,
-      bottom: showGender ? 40 : 10,
+      bottom: showGender ? 56 : 28,
     },
     xAxis: {
       type: "value",
@@ -164,7 +165,7 @@ function AreaChart({ group, showGender }: { group: AreaGroup; showGender: boolea
       type: "category",
       data: labels,
       inverse: true,
-      axisLabel: { fontSize: 11, color: "#c9d1d9", width: 200, overflow: "break" },
+      axisLabel: { fontSize: 11, color: "#c9d1d9", width: labelWidth, overflow: "break" },
       axisTick: { show: false },
       axisLine: { lineStyle: { color: "#30363d" } },
     },

@@ -14,17 +14,25 @@ export function Home() {
     loadIndex()
       .then((data) => {
         setIndex(data);
-        if (data.years.length > 0) {
-          setSelectedYear(data.years[0].year);
-        }
+        const latest = Math.max(...data.schools.map((s) => s.year));
+        if (Number.isFinite(latest)) setSelectedYear(latest);
       })
       .catch((err) => setError(err.message));
   }, []);
 
   const yearAreas = useMemo(() => {
     if (!index || !selectedYear) return [];
-    return index.areas.filter((a) => a.year === selectedYear);
+    // Hide summary/category areas that contain no schools ("Göteborg GR (total)")
+    const withSchools = new Set(index.schools.map((s) => s.areaId));
+    return index.areas.filter((a) => a.year === selectedYear && withSchools.has(a.id));
   }, [index, selectedYear]);
+
+  // Only offer years that actually have school data
+  const years = useMemo(() => {
+    if (!index) return [];
+    const withData = new Set(index.schools.map((s) => s.year));
+    return index.years.filter((y) => withData.has(y.year));
+  }, [index]);
 
   const yearSchools = useMemo(() => {
     if (!index || !selectedYear) return [];
@@ -71,7 +79,7 @@ export function Home() {
       </div>
 
       <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
-        {index.years.map((y) => (
+        {years.map((y) => (
           <button
             key={y.year}
             onClick={() => setSelectedYear(y.year)}

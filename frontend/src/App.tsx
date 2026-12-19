@@ -1,4 +1,7 @@
+import { useEffect } from "react";
 import { HashRouter, Routes, Route, Link, useLocation } from "react-router-dom";
+import { trackPageView } from "./analytics.ts";
+import { About } from "./pages/About.tsx";
 import { Home } from "./pages/Home.tsx";
 import { SchoolDetail } from "./pages/SchoolDetail.tsx";
 import { Compare } from "./pages/Compare.tsx";
@@ -21,6 +24,9 @@ function NavHeader() {
         </Link>
         <Link to="/browse" className={navClass(path === "/browse")} aria-current={path === "/browse" ? "page" : undefined}>
           Bläddra
+        </Link>
+        <Link to="/om" className={navClass(path === "/om")} aria-current={path === "/om" ? "page" : undefined}>
+          Om
         </Link>
       </nav>
       <div className="site-header__meta">
@@ -47,6 +53,14 @@ function NavHeader() {
       </div>
     </header>
   );
+}
+
+function PageViewTracker() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    trackPageView(pathname);
+  }, [pathname]);
+  return null;
 }
 
 function DataNotice() {
@@ -77,17 +91,21 @@ function DataNotice() {
 
 export function App() {
   return (
-    <HashRouter>
+    <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <div style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
+      <PageViewTracker />
       <NavHeader />
       <DataNotice />
+      <main style={{ flex: 1, position: "relative", minWidth: 0 }}>
       <Routes>
         <Route path="/" element={<MapHome />} />
         <Route path="/browse" element={<Home />} />
         <Route path="/school/:id" element={<SchoolDetail />} />
         <Route path="/compare/build" element={<ComparePicker />} />
         <Route path="/compare" element={<Compare />} />
+        <Route path="/om" element={<About />} />
       </Routes>
+      </main>
       </div>
     </HashRouter>
   );

@@ -233,7 +233,7 @@ export function SchoolDetail() {
           </Section>
         )}
 
-        {detail.metadata && (
+        {detail.metadata && hasDemographics(detail.metadata) && (
           <Section title="Bakgrund">
             <DemographicsPanel
               birthYearDistribution={detail.metadata.birthYearDistribution}
@@ -487,3 +487,8 @@ function UnitMeansTable({ unitMeans }: { unitMeans: UnitMeanEntry[] }) {
   );
 }
 
+function hasDemographics(m: NonNullable<SchoolDetailType["metadata"]>): boolean {
+  return [m.birthYearDistribution, m.childGenderDistribution, m.parentGenderDistribution].some(
+    (d) => d != null && Object.keys(d).length > 0,
+  );
+}

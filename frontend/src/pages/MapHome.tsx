@@ -89,7 +89,8 @@ export function MapHome() {
     loadIndex()
       .then((data) => {
         setIndex(data);
-        if (data.years.length > 0) setSelectedYear(data.years[0].year);
+        const latest = Math.max(...data.schools.map((s) => s.year));
+        if (Number.isFinite(latest)) setSelectedYear(latest);
       })
       .catch((err) => setError(err.message));
   }, []);
@@ -151,7 +152,7 @@ export function MapHome() {
   if (!index) return <p style={{ padding: 32 }}>Laddar...</p>;
 
   return (
-    <div style={{ position: "relative", flex: 1, minHeight: 400 }}>
+    <div style={{ position: "absolute", inset: 0 }}>
       {/* Search & controls overlay */}
       <div className="map-controls">
         {/* Address search */}
@@ -231,7 +232,7 @@ export function MapHome() {
             cursor: "pointer",
           }}
         >
-          {index.years.map((y) => (
+          {index.years.filter((y) => index.schools.some((s) => s.year === y.year)).map((y) => (
             <option key={y.year} value={y.year}>
               {y.year}
             </option>
