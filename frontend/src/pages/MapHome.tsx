@@ -113,6 +113,27 @@ export function MapHome() {
     [shownSchools],
   );
 
+  // Preschools sharing one point (same building, or an approximate geocode) would
+  // hide each other: fan them out on a ~25 m circle so every marker is clickable
+  const markerPos = useMemo(() => {
+    const groups = new Map<string, SchoolEntry[]>();
+    for (const s of schoolsWithCoords) {
+      const k = `${s.lat!.toFixed(5)},${s.lng!.toFixed(5)}`;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k)!.push(s);
+    }
+    const pos = new Map<number, [number, number]>();
+    for (const list of groups.values()) {
+      list.forEach((s, i) => {
+        if (list.length === 1) return pos.set(s.id, [s.lat!, s.lng!]);
+        const a = (2 * Math.PI * i) / list.length;
+        const r = 0.00022; // ≈ 25 m
+        pos.set(s.id, [s.lat! + r * Math.sin(a), s.lng! + (r * Math.cos(a)) / Math.cos((s.lat! * Math.PI) / 180)]);
+      });
+    }
+    return pos;
+  }, [schoolsWithCoords]);
+
   const sortedScores = useMemo(
     () =>
       yearSchools
@@ -335,7 +356,7 @@ export function MapHome() {
           return (
             <Marker
               key={s.id}
-              position={[s.lat!, s.lng!]}
+              position={markerPos.get(s.id) ?? [s.lat!, s.lng!]}
               icon={schoolIcon(color)}
               title={s.name}
               alt={s.name}
