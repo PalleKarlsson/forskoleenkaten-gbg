@@ -1470,10 +1470,15 @@ a {
 
 @media (max-width: 720px) {
   .detail-actions {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr auto;
   }
   .detail-actions .btn {
     white-space: nowrap;
+  }
+  /* Main action full width; PDF + Dela share the row below */
+  .detail-actions .btn:first-child {
+    grid-column: 1 / -1;
   }
   .area-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
