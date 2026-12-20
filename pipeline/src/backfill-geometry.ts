@@ -14,7 +14,7 @@ async function main() {
   const year = process.argv.slice(2).find((a) => /^\d{4}$/.test(a));
   const { rows: reports } = await query(
     `SELECT id, local_path FROM pdf_reports
-      WHERE parsed_at IS NOT NULL AND local_path ILIKE '%.pdf' AND year >= 2019
+      WHERE parsed_at IS NOT NULL AND local_path ILIKE '%.pdf' AND year >= 2016
         ${year ? "AND year = $1" : ""}
       ORDER BY id`,
     year ? [Number(year)] : [],

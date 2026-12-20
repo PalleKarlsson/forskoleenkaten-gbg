@@ -12,13 +12,14 @@
  *  D distribution  mean recomputed from the answer distribution ≈ reported mean
  *  E history       history[Y] in a report = the same school's own Y report
  *  F index         index avgMean / respondents agree with the detail file
+ *  K reach         every exported report with data is linked from the index
  *  G geography     coordinates inside Göteborg, far-from-area outliers, shared coords
  *  H names         suspicious school / unit / question texts
  *  I coverage      schools per year, gaps, reports without means
  *  J pdf sample    exported numbers found on the question's line in pdftotext output
  */
 import "dotenv/config";
-import { readFileSync, existsSync, writeFileSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync, readdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -393,6 +394,31 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
   }
   stats["I.coverage2020+"] = JSON.stringify(Object.fromEntries(Object.entries(cov).map(([y, c]) => [y, `dist ${(c.distRows / c.means * 100).toFixed(0)}% gender ${(c.genderRows / c.means * 100).toFixed(0)}% demo ${(c.demographics / c.reports * 100).toFixed(0)}%`])));
   for (const d of reports) if (d.means.length === 0) add({ check: "I", sev: "warn", msg: "report has no means", year: d.year, reportId: d.id, school: d.schoolName });
+}
+
+// ── K. Reachability: every exported report with data is linked from the index ──
+// (as a school entry, a listed unit, or a 2007–09 children's-survey report of a
+// school that is listed) — catches reports silently dropped by the export.
+{
+  const schoolYears = new Set(index.schools.map((s) => `${s.id}-${s.year}`));
+  const linked = new Set<number>();
+  for (const s of index.schools) {
+    if (s.reportId) linked.add(s.reportId);
+    for (const u of s.units ?? []) if (u.reportId) linked.add(u.reportId);
+  }
+  let unreachable = 0;
+  const byYear: Record<string, number> = {};
+  for (const f of readdirSync(join(DATA, "detail"))) {
+    const d = detail(parseInt(f, 10));
+    if (!d || linked.has(d.id) || d.means.length === 0) continue;
+    const barn = (d as unknown as { reportCategory?: string }).reportCategory === "barn";
+    if (barn && schoolYears.has(`${d.schoolId}-${d.year}`)) continue;
+    unreachable++;
+    byYear[d.year] = (byYear[d.year] ?? 0) + 1;
+    if (unreachable <= 15) add({ check: "K", sev: "error", msg: `report not reachable from the index (${d.reportType}${d.unitName ? ` "${d.unitName}"` : ""})`, year: d.year, reportId: d.id, school: d.schoolName });
+  }
+  stats["K.unreachable"] = unreachable;
+  stats["K.byYear"] = JSON.stringify(byYear);
 }
 
 // ── J. PDF spot check (independent of the parser: raw pdftotext lines) ──

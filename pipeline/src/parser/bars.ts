@@ -313,7 +313,8 @@ function genderOnPage(pageSvg: string, pageHtml: string): GenderBarRow[] {
       // A printed label right of the bar end must agree
       const label = words.find((w) => /^\d{1,3}%$/.test(w.text) && Math.abs(w.cy - b.cy) < Math.max(3, b.h / 2) && w.x0 >= b.x + b.w - 2 && w.x0 <= b.x + b.w + 30);
       if (label && Math.abs(parseInt(label.text, 10) - v) > 1) return;
-      row[legend.get(b.color)!] = Math.round(v);
+      // The printed label is the published figure; the bar width only fills in when there is none
+      row[legend.get(b.color)!] = label ? parseInt(label.text, 10) : Math.round(v);
     }
     // Question text: words left of the axis, nearest to this group's centre
     const q = words
