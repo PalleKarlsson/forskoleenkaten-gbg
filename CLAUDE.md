@@ -139,6 +139,7 @@ Regenerates all JSON files in `frontend/public/data/`. Run this after any databa
 - 2019+ answer distributions, gender splits and "Bakgrundsfrågor" are read from the chart **geometry** (`parser/bars.ts`: `pdftocairo -svg` rectangles + `pdftotext -bbox` labels). A row is only used when every printed label agrees with the bar widths. Requires poppler (`pdftocairo`, `pdftotext`).
 - Unit (avdelning) reports show the parent school's column next to the unit's own; the parser must take the unit's column (layouts differ per year — see `tables.ts`).
 - 2016–2018 (7-point) distributions are not published (text parsing double-counts); means are.
+- City/district summary reports ("Hela Göteborg", "Enskilda förskolor X", 2015 district totals, the 2015–18 city-wide summaries) are `report_type = 'total'` and are skipped by the export (see migration 010). Mark new ones the same way.
 - From 2025 the city publishes weighted ("uppskalning") results and recomputes earlier years, so history columns differ by a few hundredths from the original reports.
 
 ## Database Schema

@@ -3,7 +3,7 @@
  */
 import { describe, it } from "node:test";
 import { strictEqual, deepStrictEqual } from "node:assert";
-import { getScale, normalize, computeCleanName, extractAddress } from "../src/normalize.js";
+import { getScale, normalize, computeCleanName, extractAddress, cleanAreaName } from "../src/normalize.js";
 
 describe("getScale", () => {
   it("returns 1-3 for years <= 2009", () => {
@@ -213,5 +213,19 @@ describe("extractAddress", () => {
   it("does not split valid single house numbers", () => {
     strictEqual(extractAddress("Åkereds Skolväg 20"), "Åkereds Skolväg 20");
     strictEqual(extractAddress("Kärralundsgatan 11"), "Kärralundsgatan 11");
+  });
+});
+
+describe("cleanAreaName", () => {
+  it("strips the numeric district prefix and fixes known spellings", () => {
+    strictEqual(cleanAreaName("01_Gunnared"), "Gunnared");
+    strictEqual(cleanAreaName("08_Linnestaden"), "Linnéstaden");
+    strictEqual(cleanAreaName("15_Södra_Skärgården"), "Södra skärgården");
+    strictEqual(cleanAreaName("99_ANNAN_REGI"), "Annan regi (fristående)");
+  });
+
+  it("leaves modern area names alone", () => {
+    strictEqual(cleanAreaName("Hisingen område 2"), "Hisingen område 2");
+    strictEqual(cleanAreaName("Centrum 1"), "Centrum 1");
   });
 });

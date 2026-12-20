@@ -3,13 +3,13 @@
  * Run: npm run export
  */
 import "dotenv/config";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { query, ensureSchema } from "./db.js";
 import pool from "./db.js";
-import { getScale, normalize, cleanUnitName } from "./normalize.js";
+import { getScale, normalize, cleanUnitName, cleanAreaName } from "./normalize.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(__dirname, "../../frontend/public/data");
@@ -23,7 +23,10 @@ function slugify(s: string): string {
     .replace(/(^-|-$)/g, "");
 }
 
+const written = new Set<string>();
+
 async function writeJson(path: string, data: unknown) {
+  written.add(path);
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, JSON.stringify(data));
 }
@@ -52,7 +55,9 @@ async function exportIndex() {
   );
 
   const areas = await query(
-    `SELECT a.id, a.year, a.name, a.url_slug FROM areas a ORDER BY a.year DESC, a.name`,
+    `SELECT a.id, a.year, a.name, a.url_slug FROM areas a
+     WHERE EXISTS (SELECT 1 FROM pdf_reports pr WHERE pr.area_id = a.id AND pr.report_type <> 'total')
+     ORDER BY a.year DESC, a.name`,
   );
 
   // Schools: one entry per (school, year) via pdf_reports
@@ -64,7 +69,7 @@ async function exportIndex() {
        FROM schools s
        JOIN pdf_reports pr ON pr.school_id = s.id
        JOIN areas a ON pr.area_id = a.id
-       WHERE pr.area_id IS NOT NULL
+       WHERE pr.area_id IS NOT NULL AND pr.report_type <> 'total'
        -- Prefer the area of the school's own report: the site sometimes
        -- cross-lists a unit PDF under a neighbouring area as well.
        ORDER BY s.id, a.year DESC, (pr.report_type = 'school') DESC, a.name
@@ -84,7 +89,7 @@ async function exportIndex() {
             rm.respondents, rm.response_rate
      FROM pdf_reports pr
      LEFT JOIN report_metadata rm ON rm.pdf_report_id = pr.id
-     WHERE pr.parsed_at IS NOT NULL
+     WHERE pr.parsed_at IS NOT NULL AND pr.report_type <> 'total'
        AND EXISTS (SELECT 1 FROM question_means qm WHERE qm.pdf_report_id = pr.id)
      ORDER BY pr.school_id, pr.year,
        CASE pr.report_type WHEN 'school' THEN 0 ELSE 1 END,
@@ -147,7 +152,7 @@ async function exportIndex() {
      FROM pdf_reports pr
      JOIN schools s ON pr.school_id = s.id
      JOIN areas a ON pr.area_id = a.id
-     WHERE pr.parent_school_id IS NOT NULL`,
+     WHERE pr.parent_school_id IS NOT NULL AND pr.report_type <> 'total'`,
   );
 
   const childEntries = new Set<string>();
@@ -176,7 +181,7 @@ async function exportIndex() {
     areas: areas.rows.map((a) => ({
       id: a.id,
       year: a.year,
-      name: a.name,
+      name: cleanAreaName(a.name),
       slug: a.url_slug,
     })),
     schools: schools.rows
@@ -196,7 +201,7 @@ async function exportIndex() {
           areaId: s.area_id,
           year: s.year,
           name: s.clean_name,
-          areaName: s.area_name,
+          areaName: cleanAreaName(s.area_name),
           reportId: means?.reportId ?? null,
           avgMean: means?.avgMean ?? null,
           avgNormalized: means?.avgNormalized ?? null,
@@ -220,7 +225,9 @@ async function exportIndex() {
 /** Export per-area school summary files */
 async function exportAreaSchools() {
   const areas = await query(
-    "SELECT id, year, name, url_slug FROM areas ORDER BY year DESC, name",
+    `SELECT a.id, a.year, a.name, a.url_slug FROM areas a
+     WHERE EXISTS (SELECT 1 FROM pdf_reports pr WHERE pr.area_id = a.id AND pr.report_type <> 'total')
+     ORDER BY a.year DESC, a.name`,
   );
 
   let fileCount = 0;
@@ -234,6 +241,7 @@ async function exportAreaSchools() {
        LEFT JOIN report_metadata rm ON rm.pdf_report_id = pr.id
        WHERE pr.area_id = $1
          AND pr.parent_school_id IS NULL
+         AND pr.report_type <> 'total'
          AND pr.parsed_at IS NOT NULL
          AND EXISTS (SELECT 1 FROM question_means qm WHERE qm.pdf_report_id = pr.id)
        ORDER BY s.id, CASE pr.report_type WHEN 'school' THEN 0 ELSE 1 END, pr.id`,
@@ -269,7 +277,7 @@ async function exportAreaSchools() {
     const filename = `${area.year}-${slugify(area.url_slug)}.json`;
     await writeJson(join(DATA_DIR, "schools", filename), {
       year: area.year,
-      area: area.name,
+      area: cleanAreaName(area.name),
       schools: schoolData,
     });
     fileCount++;
@@ -288,7 +296,7 @@ async function exportDetails() {
      FROM pdf_reports pr
      JOIN schools s ON pr.school_id = s.id
      JOIN areas a ON pr.area_id = a.id
-     WHERE pr.parsed_at IS NOT NULL
+     WHERE pr.parsed_at IS NOT NULL AND pr.report_type <> 'total'
      ORDER BY pr.id`,
   );
 
@@ -397,7 +405,7 @@ async function exportDetails() {
       id: report.id,
       schoolId: report.school_id,
       schoolName: report.school_name,
-      areaName: report.area_name,
+      areaName: cleanAreaName(report.area_name),
       year: report.year,
       reportType: report.report_type,
       unitName: cleanUnitName(report.unit_name),
@@ -494,6 +502,19 @@ async function main() {
   await exportIndex();
   await exportAreaSchools();
   await exportDetails();
+
+  // Drop files for reports/areas that no longer exist (merged, deleted or marked 'total')
+  for (const sub of ["schools", "detail"]) {
+    const dir = join(DATA_DIR, sub);
+    let removed = 0;
+    for (const f of await readdir(dir)) {
+      if (f.endsWith(".json") && !written.has(join(dir, f))) {
+        await unlink(join(dir, f));
+        removed++;
+      }
+    }
+    if (removed) console.log(`Removed ${removed} stale ${sub} files`);
+  }
 
   console.log("\nExport complete.");
   await pool.end();

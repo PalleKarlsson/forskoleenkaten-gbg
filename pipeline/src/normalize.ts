@@ -38,6 +38,18 @@ function titleCaseFromAllCaps(s: string): string {
  * Display form of a unit (avdelning) name: "NYCKELPIGAN" → "Nyckelpigan",
  * "01 SKANSEN" → "Skansen". Short acronyms ("ABC") are kept.
  */
+/** Display name for an area/district: "08_Linnestaden" → "Linnéstaden", "99_ANNAN_REGI" → "Annan regi". */
+export function cleanAreaName(name: string): string {
+  const s = name.replace(/^\d{1,2}_/, "").replace(/_/g, " ").trim();
+  const fixed: Record<string, string> = {
+    "ANNAN REGI": "Annan regi (fristående)",
+    Linnestaden: "Linnéstaden",
+    "Södra Skärgården": "Södra skärgården",
+    Södraskärgården: "Södra skärgården",
+  };
+  return fixed[s] ?? s;
+}
+
 export function cleanUnitName(name: string | null): string | null {
   if (!name) return name;
   let s = name.replace(/\.(pdf|xlsx?)$/i, "").replace(/^\d{1,2}[\s_-]+(?=\D)/, "").replace(/\s+/g, " ").trim();
