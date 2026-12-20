@@ -31,6 +31,21 @@ async function writeJson(path: string, data: unknown) {
   await writeFile(path, JSON.stringify(data));
 }
 
+/**
+ * 5-point rows (2020+): the average implied by the distribution must match the
+ * published mean. Rows read from printed labels miss the small unlabelled
+ * segments (e.g. 39 % + 39 % with nothing below), which skews them positive.
+ */
+function distributionMatchesMean(r: Record<string, number | null>, mean: number | null | undefined, scaleMax: number, year: number): boolean {
+  if (scaleMax !== 5 || mean == null) return true;
+  const w: [string, number][] = [["pct_strongly_agree", 5], ["pct_agree", 4], ["pct_neither", 3], ["pct_disagree", 2], ["pct_strongly_disagree", 1]];
+  const total = w.reduce((a, [k]) => a + (r[k] ?? 0), 0);
+  if (total < 50) return true;
+  const implied = w.reduce((a, [k, v]) => a + (r[k] ?? 0) * v, 0) / total;
+  // From 2025 the means are weighted ("uppskalning") and may differ a little more
+  return Math.abs(implied - mean) <= (year >= 2025 ? 0.25 : 0.2);
+}
+
 function distributionSumsOk(r: Record<string, number | null>): boolean {
   const sum = ["pct_strongly_agree", "pct_agree", "pct_neither", "pct_disagree", "pct_strongly_disagree", "pct_dont_know"]
     .reduce((a, k) => a + (r[k] ?? 0), 0);
@@ -480,7 +495,10 @@ async function exportDetails() {
       })),
       // Only publish distributions that add up: 2016–18 (7-point) text parsing
       // double-counts categories, and a broken row is worse than none.
-      responses: responses.rows.filter((r) => scale.max !== 7 && distributionSumsOk(r)).map((r) => ({
+      responses: responses.rows
+        .filter((r) => scale.max !== 7 && distributionSumsOk(r))
+        .filter((r) => distributionMatchesMean(r, means.rows.find((m) => m.question === r.question)?.mean_school, scale.max, report.year))
+        .map((r) => ({
         question: r.question,
         stronglyAgree: r.pct_strongly_agree,
         agree: r.pct_agree,
