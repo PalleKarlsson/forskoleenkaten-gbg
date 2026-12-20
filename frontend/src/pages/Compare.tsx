@@ -29,7 +29,8 @@ export function Compare() {
     }
 
     Promise.all(ids.map((id) => loadSchoolDetail(id)))
-      .then(setSchools)
+      // 2007–09 "NKI …" indices are on 0–100, not the question scale: leave them out of the comparison
+      .then((list) => setSchools(list.map((d) => ({ ...d, means: d.means.filter((m) => !/^NKI\b/.test(m.question)) }))))
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [searchParams]);

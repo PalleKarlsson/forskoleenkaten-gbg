@@ -113,7 +113,7 @@ export function CompareTrendChart({ schools, colorMap }: Props) {
       type: "value",
       // Zoom to the data (scores cluster between ~3.5 and 5) instead of 1–5
       min: (v: { min: number }) => Math.max(1, Math.floor((v.min - 0.2) * 2) / 2),
-      max: (v: { max: number }) => (v.max > 5 ? 7 : 5),
+      max: (v: { max: number }) => (v.max > 7 ? 10 : v.max > 5 ? 7 : 5),
       interval: 0.5,
       splitLine: { lineStyle: { color: "var(--border-subtle)" } },
       axisLabel: { color: "var(--muted)", formatter: (x: number) => x.toFixed(1) },
