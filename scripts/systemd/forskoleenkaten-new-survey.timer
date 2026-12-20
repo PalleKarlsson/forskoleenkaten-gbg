@@ -1,0 +1,12 @@
+[Unit]
+Description=Check for a new preschool survey year (daily Feb–Apr, weekly otherwise)
+
+[Timer]
+OnCalendar=*-02,03,04-* 08:00
+OnCalendar=Mon *-*-* 08:00
+# Run a missed check at the next boot/login
+Persistent=true
+RandomizedDelaySec=15m
+
+[Install]
+WantedBy=timers.target
