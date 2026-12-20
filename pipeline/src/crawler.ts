@@ -472,8 +472,10 @@ async function crawlYear(year: number, force: boolean) {
       console.log(`    ${area.name}: summary area, skipping`);
       continue;
     }
-    // Derive report category from catPath (BARN__FÖRSKOLA vs FÖRÄLDRAR__FÖRSKOLA)
-    const reportCategory = /f.r.ldrar/i.test(decodeURIComponent(area.catPath)) ? 'foralder' : 'barn';
+    // Derive report category from catPath (BARN__FÖRSKOLA vs FÖRÄLDRAR__FÖRSKOLA).
+    // Only 2007–2009 had a separate children's survey; later the parents' survey
+    // simply lives in a folder called "BARN__FÖRSKOLA", so the category is unset.
+    const reportCategory = year > 2009 ? null : /f.r.ldrar/i.test(decodeURIComponent(area.catPath)) ? 'foralder' : 'barn';
 
     // Upsert area
     const areaResult = await query(

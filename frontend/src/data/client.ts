@@ -34,6 +34,8 @@ export interface SchoolEntry {
   avgNormalized: number | null;
   /** Answer scale, e.g. "1-5" (2020+), "1-7" (2015–18), "1-3"/"1-10" (2007–09) */
   scale?: string;
+  /** "barn" when only the 2007–09 children's survey exists for this school */
+  category?: "barn";
   respondents: number | null;
   responseRate: number | null;
   lat: number | null;

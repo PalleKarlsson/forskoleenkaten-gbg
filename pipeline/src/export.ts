@@ -93,6 +93,8 @@ async function exportIndex() {
        AND EXISTS (SELECT 1 FROM question_means qm WHERE qm.pdf_report_id = pr.id)
      ORDER BY pr.school_id, pr.year,
        CASE pr.report_type WHEN 'school' THEN 0 ELSE 1 END,
+       -- 2007–09: the parents' survey, not the children's, represents the school
+       CASE pr.report_category WHEN 'barn' THEN 1 ELSE 0 END,
        pr.id`,
   );
 
@@ -121,6 +123,11 @@ async function exportIndex() {
      LEFT JOIN report_metadata rm ON rm.pdf_report_id = pr.id
      WHERE pr.report_type = 'unit'
        AND pr.parent_school_id IS NULL
+       -- 2007–09 children's-survey units would list every unit twice; they stay
+       -- reachable from the detail page's related reports
+       AND (pr.report_category IS DISTINCT FROM 'barn'
+            OR NOT EXISTS (SELECT 1 FROM pdf_reports f WHERE f.school_id = pr.school_id AND f.year = pr.year
+                           AND f.report_category = 'foralder' AND f.report_type <> 'total'))
        AND pr.parsed_at IS NOT NULL
        AND EXISTS (SELECT 1 FROM question_means qm WHERE qm.pdf_report_id = pr.id)
      ORDER BY pr.school_id, pr.year, pr.unit_name`,
@@ -162,8 +169,11 @@ async function exportIndex() {
   }>>();
 
   for (const r of xlsChildReports.rows) {
-    childEntries.add(`${r.school_id}-${r.year}`);
     const key = `${r.parent_school_id}-${r.year}`;
+    // 2008–09 private preschools hang off a district container file ("Centrum",
+    // "Linnéstaden") that has no data of its own: list them as schools in their own right
+    if (!meansMap.has(key)) continue;
+    childEntries.add(`${r.school_id}-${r.year}`);
     if (!xlsChildrenMap.has(key)) xlsChildrenMap.set(key, []);
     const means = meansMap.get(`${r.school_id}-${r.year}`);
     xlsChildrenMap.get(key)!.push({
@@ -194,7 +204,8 @@ async function exportIndex() {
         // Merge crawler units + XLS children into a single units array
         const crawlerList = crawlerUnitsMap.get(`${s.id}-${s.year}`) || [];
         const xlsList = xlsChildrenMap.get(`${s.id}-${s.year}`) || [];
-        const allUnits = [...crawlerList, ...xlsList];
+        // Excel-era (2007–09) schools are their own only "unit"; don't list the school under itself
+        const allUnits = [...crawlerList, ...xlsList].filter((u) => u.reportId == null || u.reportId !== means?.reportId);
 
         const entry: Record<string, unknown> = {
           id: s.id,
@@ -211,6 +222,7 @@ async function exportIndex() {
           lat: s.lat ?? null,
           lng: s.lng ?? null,
         };
+        if (category === "barn") entry.category = "barn"; // only the children's survey exists
         if (allUnits.length > 0) entry.units = allUnits;
         return entry;
       }),
@@ -244,7 +256,8 @@ async function exportAreaSchools() {
          AND pr.report_type <> 'total'
          AND pr.parsed_at IS NOT NULL
          AND EXISTS (SELECT 1 FROM question_means qm WHERE qm.pdf_report_id = pr.id)
-       ORDER BY s.id, CASE pr.report_type WHEN 'school' THEN 0 ELSE 1 END, pr.id`,
+       ORDER BY s.id, CASE pr.report_type WHEN 'school' THEN 0 ELSE 1 END,
+         CASE pr.report_category WHEN 'barn' THEN 1 ELSE 0 END, pr.id`,
       [area.id],
     );
 

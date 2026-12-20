@@ -203,6 +203,9 @@ function SchoolRow({ school, sortedScores, showArea }: { school: SchoolEntry; so
             {showArea && school.respondents != null && " · "}
             {school.respondents != null && `${school.respondents} svar`}
             {school.responseRate != null && ` (${school.responseRate} %)`}
+            {school.category === "barn" && (
+              <span className="tag-few" title="Bara barnenkäten finns för den här förskolan det här året">barnenkät</span>
+            )}
             {school.respondents != null && school.respondents < 10 && (
               <span className="tag-few" title="Snittet bygger på få svar och kan svänga mycket mellan åren">få svar</span>
             )}
