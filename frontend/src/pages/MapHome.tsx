@@ -373,7 +373,7 @@ export function MapHome() {
                     <div className="popup-score">
                       <span className="popup-dot" style={{ background: color }} />
                       <strong>{s.avgMean.toFixed(2)}</strong>
-                      <span className="popup-muted">snitt (1–5)</span>
+                      <span className="popup-muted">snitt ({(s.scale ?? "1-5").replace("-", "–")})</span>
                       {s.respondents != null && <span className="popup-muted">· {s.respondents} svar</span>}
                     </div>
                   )}
