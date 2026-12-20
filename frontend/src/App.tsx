@@ -171,7 +171,7 @@ function RoutedContent() {
 
 function DataNotice() {
   return (
-    <div className="data-notice">
+    <aside className="data-notice" aria-label="Om uppgifterna">
       Uppgifterna har tolkats automatiskt från PDF/XLS-rapporter och kan innehålla fel.{" "}
       <a
         href="https://github.com/PalleKarlsson/forskoleenkaten-gbg/issues/new?template=data_error.md"
@@ -180,7 +180,7 @@ function DataNotice() {
       >
         Rapportera ett datafel
       </a>
-    </div>
+    </aside>
   );
 }
 
