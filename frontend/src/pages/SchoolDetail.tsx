@@ -47,7 +47,7 @@ export function SchoolDetail() {
       })
       .catch(() => {
         // If that fails, it might be a school ID — we'd need to look up the report
-        setError(`Kunde inte ladda rapport ${id}`);
+        setError("Rapporten finns inte längre eller så är länken felaktig. Sök upp förskolan på kartan eller i listan.");
       });
   }, [id]);
 
@@ -105,8 +105,12 @@ export function SchoolDetail() {
         <Link to="/browse" className="back-link">
           <span aria-hidden="true">←</span> Alla förskolor
         </Link>
-        <h2>Kunde inte ladda rapporten</h2>
-        <p style={{ color: "var(--danger)" }}>{error}</p>
+        <h2>Rapporten hittades inte</h2>
+        <p style={{ color: "var(--muted)" }}>{error}</p>
+        <p style={{ display: "flex", gap: 8 }}>
+          <Link to="/" className="btn">Till kartan</Link>
+          <Link to="/browse" className="btn">Bläddra bland förskolor</Link>
+        </p>
       </div>
     );
   }

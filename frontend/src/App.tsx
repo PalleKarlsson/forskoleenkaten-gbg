@@ -137,6 +137,19 @@ class ErrorBoundary extends Component<{ children: ReactNode; resetKey: string },
   }
 }
 
+function NotFound() {
+  return (
+    <div className="page" style={{ textAlign: "center", paddingTop: 64 }}>
+      <h2>Sidan finns inte</h2>
+      <p style={{ color: "var(--muted)" }}>Länken kan vara felskriven eller gammal.</p>
+      <p style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+        <Link to="/" className="btn">Till kartan</Link>
+        <Link to="/browse" className="btn">Bläddra bland förskolor</Link>
+      </p>
+    </div>
+  );
+}
+
 function RoutedContent() {
   const { pathname } = useLocation();
   return (
@@ -149,6 +162,7 @@ function RoutedContent() {
           <Route path="/compare/build" element={<ComparePicker />} />
           <Route path="/compare" element={<Compare />} />
           <Route path="/om" element={<About />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
     </ErrorBoundary>
