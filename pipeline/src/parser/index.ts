@@ -6,7 +6,7 @@ import "dotenv/config";
 import { query, ensureSchema } from "../db.js";
 import pool from "../db.js";
 import { extractTextItems } from "./pdf-text.js";
-import { parseTablesFromPdf, extractLayoutText } from "./tables.js";
+import { parseTablesFromPdf, extractLayoutText, comparisonName } from "./tables.js";
 import {
   parseResponseDistributions,
   parseGenderSplits,
@@ -270,8 +270,8 @@ async function parseSinglePdf(reportId: number, pdfPath: string) {
 
   // Mark as parsed
   await query(
-    `UPDATE pdf_reports SET parsed_at = NOW(), parse_error = NULL WHERE id = $1`,
-    [reportId],
+    `UPDATE pdf_reports SET parsed_at = NOW(), parse_error = NULL, comparison_name = $2 WHERE id = $1`,
+    [reportId, comparisonName(layoutText)],
   );
 }
 

@@ -122,6 +122,8 @@ export interface SchoolDetail {
   reportType: string;
   unitName: string | null;
   reportCategory?: string | null;
+  /** The report's third comparison column: district, private group or parent preschool (2017+) */
+  comparisonName?: string | null;
   scale?: string;
   pdfUrl: string;
   metadata: {

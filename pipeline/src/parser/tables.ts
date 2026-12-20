@@ -49,6 +49,35 @@ export async function extractLayoutText(pdfPath: string): Promise<string> {
   }
 }
 
+/**
+ * The name of the report's third comparison column (next to "Göteborg" and
+ * "GR") — the district ("Centrum 1", "Örgryte-Härlanda"), the private
+ * preschools' group ("Fristående Västra Göteborg") or, for a unit filed
+ * without its school report, the parent preschool. Table headers come as
+ * "GR  Göteborg  <name>  <school>" (2017, 2022+; "Göteborgsregionen" in 2018), "<school>  <name>  Göteborg  GR"
+ * (2017, 2020–21) or "Göteborg|<name>|<school>" (2020 units). Wrapped headers
+ * repeat truncated names, so the first header (the overview table) is used,
+ * completed by a longer header that starts with it.
+ */
+export function comparisonName(text: string): string | null {
+  const fwd = /^\s*(?:GR|Göteborgsregionen) {2,}Göteborg {2,}(\S(?:\S| (?! ))*)/;
+  const rev = /(\S(?:\S| (?! ))*) {2,}Göteborg {2,}GR\s*$/;
+  const pipe = /^\s*Göteborg\|([^|]+)\|/;
+  const seen = new Set<string>();
+  for (const line of text.split("\n")) {
+    const m = fwd.exec(line) ?? rev.exec(line) ?? pipe.exec(line);
+    const name = m?.[1].trim();
+    if (!name || /^[\d\s]+$/.test(name) || /\b(19|20)\d\d\b/.test(name)) continue;
+    seen.add(name);
+  }
+  // The first header (overview table) is complete; later pages wrap long school names
+  let best: string | null = seen.keys().next().value ?? null;
+  if (!best) return null;
+  // A wrapped header ("Fristående Västra") is completed by the one full header line
+  for (const name of seen) if (name.startsWith(best + " ") && name.length > best.length) best = name;
+  return best.replace(/^Gbg\b/, "Göteborg");
+}
+
 /** Detect PDF format from text content */
 function detectFormat(text: string): PdfFormat {
   // Scandinfo format (2011-2014): NKI-based, 10-point scale, quality factors

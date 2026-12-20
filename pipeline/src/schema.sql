@@ -79,6 +79,8 @@ CREATE TABLE IF NOT EXISTS pdf_reports (
 ALTER TABLE pdf_reports ADD COLUMN IF NOT EXISTS area_id INTEGER REFERENCES areas(id);
 ALTER TABLE pdf_reports ADD COLUMN IF NOT EXISTS parent_school_id INTEGER REFERENCES schools(id);
 ALTER TABLE pdf_reports ADD COLUMN IF NOT EXISTS report_category TEXT;
+-- Name of the third comparison column in the report (district, private group, parent school)
+ALTER TABLE pdf_reports ADD COLUMN IF NOT EXISTS comparison_name TEXT;
 
 CREATE TABLE IF NOT EXISTS report_metadata (
   pdf_report_id           INTEGER PRIMARY KEY REFERENCES pdf_reports(id),

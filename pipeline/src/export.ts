@@ -349,7 +349,7 @@ async function schoolAliases(): Promise<Record<number, string[]>> {
 async function exportDetails() {
   const reports = await query(
     `SELECT pr.id, pr.school_id, pr.year, pr.report_type, pr.unit_name,
-            pr.pdf_url, pr.parent_school_id, pr.report_category,
+            pr.pdf_url, pr.parent_school_id, pr.report_category, pr.comparison_name,
             s.clean_name as school_name,
             a.name as area_name
      FROM pdf_reports pr
@@ -469,6 +469,8 @@ async function exportDetails() {
       reportType: report.report_type,
       unitName: cleanUnitName(report.unit_name),
       reportCategory: report.report_category,
+      // Third comparison column (district, private group or parent school), 2017+
+      comparisonName: report.comparison_name,
       pdfUrl: report.pdf_url,
       scale: scale.label,
       metadata: meta.rows[0]

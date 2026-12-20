@@ -41,7 +41,7 @@ interface Index { years: { year: number }[]; areas: { id: number; year: number; 
 interface Mean { question: string; area: string; gr: number | null; goteborg: number | null; district: number | null; school: number | null; history: Record<string, number | null> }
 interface Resp { question: string; stronglyAgree: number | null; agree: number | null; neither: number | null; disagree: number | null; stronglyDisagree: number | null; dontKnow: number | null }
 interface Detail {
-  id: number; schoolId: number; schoolName: string; areaName: string; year: number; reportType: string; unitName: string | null; pdfUrl: string;
+  id: number; schoolId: number; schoolName: string; areaName: string; comparisonName?: string | null; year: number; reportType: string; unitName: string | null; pdfUrl: string;
   scale?: string | { min: number; max: number };
   metadata: {
     responseRate: number | null; respondents: number | null; totalInvited: number | null;
@@ -203,7 +203,7 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
   };
   report("GR", byKey((d, m) => [`${d.year}|${m.question}`, m.gr]));
   report("Göteborg", byKey((d, m) => [`${d.year}|${m.question}`, m.goteborg]));
-  report("district", byKey((d, m) => [`${d.year}|${d.areaName}|${m.question}`, m.district]));
+  report("district", byKey((d, m) => [`${d.year}|${d.comparisonName ?? d.areaName}|${m.question}`, m.district]));
 }
 
 // ── D. Mean recomputed from distribution (2019+ 5-point scale) ──

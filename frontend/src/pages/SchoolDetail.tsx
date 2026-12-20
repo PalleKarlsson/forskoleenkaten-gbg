@@ -363,7 +363,7 @@ export function SchoolDetail() {
 
         {detail.means.length > 0 && (
           <Section title="Alla medelvärden">
-            <MeansTable means={detail.means} />
+            <MeansTable means={detail.means} comparisonName={detail.comparisonName} />
           </Section>
         )}
       </div>
@@ -395,7 +395,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function MeansTable({ means }: { means: SchoolDetailType["means"] }) {
+function MeansTable({ means, comparisonName }: { means: SchoolDetailType["means"]; comparisonName?: string | null }) {
   return (
     <div style={{ overflowX: "auto" }}>
       <table
@@ -412,7 +412,7 @@ function MeansTable({ means }: { means: SchoolDetailType["means"] }) {
             <th style={{ textAlign: "right", padding: "6px 8px", color: "var(--text)" }}>Skola</th>
             <th style={{ textAlign: "right", padding: "6px 8px", color: "var(--text)" }}>GR</th>
             <th style={{ textAlign: "right", padding: "6px 8px", color: "var(--text)" }}>Göteborg</th>
-            <th style={{ textAlign: "right", padding: "6px 8px", color: "var(--text)" }}>Stadsdel</th>
+            <th style={{ textAlign: "right", padding: "6px 8px", color: "var(--text)" }}>{comparisonName ?? "Stadsdel"}</th>
           </tr>
         </thead>
         <tbody>
