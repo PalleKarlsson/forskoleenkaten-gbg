@@ -100,6 +100,20 @@ export function SchoolDetail() {
       .sort((a, b) => b.year - a.year);
   }, [index, detail]);
 
+  // On a unit's page, the same unit in other years (matched by name within the school)
+  const unitYears = useMemo(() => {
+    if (!index || !detail?.unitName) return [];
+    const key = (n: string) => n.toLowerCase().replace(/[^a-zåäöé0-9]/g, "");
+    const want = key(detail.unitName);
+    const out: { year: number; reportId: number }[] = [];
+    for (const s of index.schools) {
+      if (s.id !== detail.schoolId) continue;
+      const u = s.units?.find((x) => x.reportId && key(x.name) === want);
+      if (u) out.push({ year: s.year, reportId: u.reportId! });
+    }
+    return out.sort((a, b) => b.year - a.year);
+  }, [index, detail]);
+
   const standing = useMemo(() => {
     if (!index || !detail) return null;
     if (detail.reportType === "unit" && index.schools.find((x) => x.id === detail.schoolId && x.year === detail.year)?.reportId !== detail.id) return null;
@@ -204,9 +218,9 @@ export function SchoolDetail() {
           </p>
         )}
 
-        {otherYears.length > 1 && (
+        {(unitYears.length > 1 ? unitYears : otherYears).length > 1 && (
           <div className="chip-row detail-years" role="group" aria-label="Andra år">
-            {otherYears.map((y) => (
+            {(unitYears.length > 1 ? unitYears : otherYears).map((y) => (
               <Link
                 key={y.year}
                 to={`/school/${y.reportId}`}
