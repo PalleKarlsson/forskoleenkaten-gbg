@@ -52,7 +52,11 @@ export function cleanAreaName(name: string): string {
 
 export function cleanUnitName(name: string | null): string | null {
   if (!name) return name;
-  let s = name.replace(/\.(pdf|xlsx?)$/i, "").replace(/^\d{1,2}[\s_-]+(?=\D)/, "").replace(/\s+/g, " ").trim();
+  let s = name
+    .replace(/\.(pdf|xlsx?)$/i, "")
+    .replace(/^Rapport_/i, "") // 2016–18 file names: "Rapport_Pärlan.pdf"
+    .replace(/_empty$/i, "")
+    .replace(/^\d{1,2}[\s_-]+(?=\D)/, "").replace(/\s+/g, " ").trim();
   if (isAllCaps(s) && s.replace(/[^A-Za-zÅÄÖåäöÉé]/g, "").length > 3) s = titleCaseFromAllCaps(s);
   return s;
 }

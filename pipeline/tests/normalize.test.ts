@@ -3,7 +3,7 @@
  */
 import { describe, it } from "node:test";
 import { strictEqual, deepStrictEqual } from "node:assert";
-import { getScale, normalize, computeCleanName, extractAddress, cleanAreaName } from "../src/normalize.js";
+import { getScale, normalize, computeCleanName, extractAddress, cleanAreaName, cleanUnitName } from "../src/normalize.js";
 
 describe("getScale", () => {
   it("returns 1-3 for years <= 2009", () => {
@@ -227,5 +227,15 @@ describe("cleanAreaName", () => {
   it("leaves modern area names alone", () => {
     strictEqual(cleanAreaName("Hisingen område 2"), "Hisingen område 2");
     strictEqual(cleanAreaName("Centrum 1"), "Centrum 1");
+  });
+});
+
+describe("cleanUnitName", () => {
+  it("drops the 2016–18 'Rapport_' file prefix", () => {
+    strictEqual(cleanUnitName("Rapport_Pärlan"), "Pärlan");
+    strictEqual(cleanUnitName("Rapport_Ädelstenarna 2"), "Ädelstenarna 2");
+  });
+  it("drops file extensions and ALL CAPS", () => {
+    strictEqual(cleanUnitName("Grodan.pdf"), "Grodan");
   });
 });
