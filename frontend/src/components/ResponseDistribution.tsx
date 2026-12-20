@@ -3,6 +3,8 @@ import type { ResponseEntry } from "../data/client.tsx";
 
 interface Props {
   responses: ResponseEntry[];
+  /** Answer scale, e.g. "1-5"; 2007–09 reports group answers into low / middle / high */
+  scale?: string;
 }
 
 const COLORS = {
@@ -14,10 +16,30 @@ const COLORS = {
   dontKnow: "var(--faint)",
 };
 
-export function ResponseDistribution({ responses }: Props) {
+type Key = keyof typeof COLORS;
+
+function labelsFor(scale: string | undefined): Record<Key, string> {
+  if (scale === "1-10")
+    return { stronglyAgree: "Högt (8–10)", agree: "", neither: "Mellan (5–7)", disagree: "", stronglyDisagree: "Lågt (1–4)", dontKnow: "Ej svar" };
+  if (scale === "1-3")
+    return { stronglyAgree: "Högt (3)", agree: "", neither: "Mellan (2)", disagree: "", stronglyDisagree: "Lågt (1)", dontKnow: "Ej svar" };
+  return {
+    stronglyAgree: "Instämmer helt",
+    agree: "Instämmer",
+    neither: "Varken eller",
+    disagree: "Instämmer inte",
+    stronglyDisagree: "Instämmer inte alls",
+    dontKnow: "Vet inte",
+  };
+}
+
+export function ResponseDistribution({ responses, scale }: Props) {
   if (responses.length === 0) return null;
 
   const questions = responses.map((r) => r.question);
+  const labels = labelsFor(scale);
+  // Only categories this report actually has (2007–09: three groups)
+  const keys = (Object.keys(COLORS) as Key[]).filter((k) => labels[k] && responses.some((r) => r[k] != null));
 
   const option = {
     backgroundColor: "transparent",
@@ -26,14 +48,7 @@ export function ResponseDistribution({ responses }: Props) {
       axisPointer: { type: "shadow" },
     },
     legend: {
-      data: [
-        "Instämmer helt",
-        "Instämmer",
-        "Varken eller",
-        "Instämmer inte",
-        "Instämmer inte alls",
-        "Vet inte",
-      ],
+      data: keys.map((k) => labels[k]),
       bottom: 0,
       textStyle: { fontSize: 11 },
     },
@@ -59,50 +74,13 @@ export function ResponseDistribution({ responses }: Props) {
         overflow: "break",
       },
     },
-    series: [
-      {
-        name: "Instämmer helt",
-        type: "bar",
-        stack: "total",
-        color: COLORS.stronglyAgree,
-        data: responses.map((r) => r.stronglyAgree),
-      },
-      {
-        name: "Instämmer",
-        type: "bar",
-        stack: "total",
-        color: COLORS.agree,
-        data: responses.map((r) => r.agree),
-      },
-      {
-        name: "Varken eller",
-        type: "bar",
-        stack: "total",
-        color: COLORS.neither,
-        data: responses.map((r) => r.neither),
-      },
-      {
-        name: "Instämmer inte",
-        type: "bar",
-        stack: "total",
-        color: COLORS.disagree,
-        data: responses.map((r) => r.disagree),
-      },
-      {
-        name: "Instämmer inte alls",
-        type: "bar",
-        stack: "total",
-        color: COLORS.stronglyDisagree,
-        data: responses.map((r) => r.stronglyDisagree),
-      },
-      {
-        name: "Vet inte",
-        type: "bar",
-        stack: "total",
-        color: COLORS.dontKnow,
-        data: responses.map((r) => r.dontKnow),
-      },
-    ],
+    series: keys.map((k) => ({
+      name: labels[k],
+      type: "bar",
+      stack: "total",
+      color: COLORS[k],
+      data: responses.map((r) => r[k]),
+    })),
   };
 
   const height = Math.max(300, responses.length * 50 + 100);

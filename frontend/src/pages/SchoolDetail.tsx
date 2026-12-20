@@ -42,7 +42,12 @@ export function SchoolDetail() {
     // Try loading as report ID first
     loadSchoolDetail(schoolId)
       .then((data) => {
-        setDetail(data);
+        // Excel-era (2007–09) reports have no question areas, and their "NKI …"
+        // satisfaction indices are on a 0–100 scale: keep those apart from the questions
+        const means = data.means.map((m) =>
+          m.area ? m : { ...m, area: /^NKI\b/.test(m.question) ? NKI_AREA : "Övrigt" },
+        );
+        setDetail({ ...data, means });
         setReportId(schoolId);
       })
       .catch(() => {
@@ -63,6 +68,14 @@ export function SchoolDetail() {
       }
     }
     return names;
+  }, [detail]);
+
+  // The trend chart needs at least two years (Excel-era reports carry no history)
+  const hasTrend = useMemo(() => {
+    if (!detail) return false;
+    const years = new Set<string>([String(detail.year)]);
+    for (const m of detail.means) for (const [y, v] of Object.entries(m.history ?? {})) if (v != null) years.add(y);
+    return years.size >= 2;
   }, [detail]);
 
   // Initialize visibleAreas to all areas once data loads
@@ -233,11 +246,11 @@ export function SchoolDetail() {
       <div style={{ marginTop: 8 }}>
         {detail.means.length > 0 && (
           <Section title="Frågeområden jämfört med Göteborg">
-            <AreaScoreCards means={detail.means} />
+            <AreaScoreCards means={detail.means} scaleMin={scaleMinOf(detail.scale)} scaleMax={scaleMaxOf(detail.scale)} />
           </Section>
         )}
 
-        {detail.means.length > 0 && (
+        {hasTrend && (
           <Section title="Utveckling över tid">
             <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", marginBottom: 12 }}>
               {areaNames.map((area) => (
@@ -261,7 +274,7 @@ export function SchoolDetail() {
 
         {detail.responses.length > 0 && (
           <Section title="Svarsfördelning">
-            <ResponseDistribution responses={detail.responses} />
+            <ResponseDistribution responses={detail.responses} scale={detail.scale} />
           </Section>
         )}
 
@@ -398,7 +411,11 @@ function MeansTable({ means }: { means: SchoolDetailType["means"] }) {
   );
 }
 
-function AreaScoreCards({ means }: { means: MeanEntry[] }) {
+const NKI_AREA = "Nöjd-Kund-Index (0–100)";
+const scaleMinOf = (scale: string | undefined) => Number(scale?.match(/^\s*(\d+)/)?.[1]) || 1;
+const scaleMaxOf = (scale: string | undefined) => Number(scale?.match(/(\d+)\s*$/)?.[1]) || 5;
+
+function AreaScoreCards({ means, scaleMin, scaleMax }: { means: MeanEntry[]; scaleMin: number; scaleMax: number }) {
   const areas = useMemo(() => {
     const map = new Map<string, { schoolVals: number[]; goteborgVals: number[] }>();
     for (const m of means) {
@@ -416,18 +433,22 @@ function AreaScoreCards({ means }: { means: MeanEntry[] }) {
         ? goteborgVals.reduce((a, b) => a + b, 0) / goteborgVals.length
         : null;
       const delta = schoolAvg !== null && goteborgAvg !== null ? schoolAvg - goteborgAvg : null;
-      return { name, schoolAvg, delta };
+      const [min, max] = name === NKI_AREA ? [0, 100] : [scaleMin, scaleMax];
+      return { name, schoolAvg, delta, min, max };
     });
-  }, [means]);
+  }, [means, scaleMin, scaleMax]);
 
-  // Scale 3–5 (where nearly all schools are); markers clamp at the ends
-  const pos = (v: number) => `${Math.max(0, Math.min(100, ((v - 3) / 2) * 100))}%`;
+  // Top half of the scale (3–5 on 1–5), where nearly all schools are; markers clamp at the ends
+  const pos = (v: number, min: number, max: number) => {
+    const mid = (min + max) / 2;
+    return `${Math.max(0, Math.min(100, ((v - mid) / (max - mid)) * 100))}%`;
+  };
   return (
     <div className="area-cards">
       {areas.map((a) => (
         <div key={a.name} className="area-card">
           <div className="area-card__name">{a.name}</div>
-          <div className="area-card__value">{a.schoolAvg !== null ? a.schoolAvg.toFixed(2) : "—"}</div>
+          <div className="area-card__value">{a.schoolAvg !== null ? a.schoolAvg.toFixed(a.max === 100 ? 1 : 2) : "—"}</div>
           {a.delta !== null && (
             <div className={`area-card__delta ${a.delta >= 0 ? "pos" : "neg"}`}>
               {a.delta >= 0 ? "+" : "−"}
@@ -436,8 +457,8 @@ function AreaScoreCards({ means }: { means: MeanEntry[] }) {
           )}
           {a.schoolAvg !== null && a.delta !== null && (
             <div className="area-card__scale" aria-hidden="true">
-              <span className="area-card__gbg" style={{ left: pos(a.schoolAvg - a.delta) }} title="Göteborg" />
-              <span className={`area-card__me ${a.delta >= 0 ? "pos" : "neg"}`} style={{ left: pos(a.schoolAvg) }} />
+              <span className="area-card__gbg" style={{ left: pos(a.schoolAvg - a.delta, a.min, a.max) }} title="Göteborg" />
+              <span className={`area-card__me ${a.delta >= 0 ? "pos" : "neg"}`} style={{ left: pos(a.schoolAvg, a.min, a.max) }} />
             </div>
           )}
         </div>
