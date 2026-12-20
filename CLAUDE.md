@@ -139,6 +139,9 @@ Regenerates all JSON files in `frontend/public/data/`. Run this after any databa
 - 2019+ answer distributions, gender splits and "Bakgrundsfrågor" are read from the chart **geometry** (`parser/bars.ts`: `pdftocairo -svg` rectangles + `pdftotext -bbox` labels). A row is only used when every printed label agrees with the bar widths. Requires poppler (`pdftocairo`, `pdftotext`).
 - Unit (avdelning) reports show the parent school's column next to the unit's own; the parser must take the unit's column (layouts differ per year — see `tables.ts`).
 - 2016–2018 (7-point) distributions are not published (text parsing double-counts); means are.
+- `report_category` ('barn' = children's survey, 'foralder' = parents') only exists for 2007–2009; later folders named "BARN__FÖRSKOLA" hold the parents' survey, so it is NULL there. The export prefers the parents' report for a school entry.
+- 2016–2018 file names are all "Rapport_<name>.pdf" — the one named after the school is the school report (migration 013). 2008–09 private preschools hang off district Excel "container" files; when the container has no data they are exported as schools of their own.
+- Merging schools: use a `merge_school(keep, remove)` that refuses overlapping survey years (see migration 023); keep the school seen most recently.
 - City/district summary reports ("Hela Göteborg", "Enskilda förskolor X", 2015 district totals, the 2015–18 city-wide summaries) are `report_type = 'total'` and are skipped by the export (see migration 010). Mark new ones the same way.
 - From 2025 the city publishes weighted ("uppskalning") results and recomputes earlier years, so history columns differ by a few hundredths from the original reports.
 
