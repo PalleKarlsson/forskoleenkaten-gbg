@@ -129,6 +129,7 @@ Regenerates all JSON files in `frontend/public/data/`. Run this after any databa
 | `npm run geocode:import` | Import manually filled addresses from TSV, geocode them |
 | `npm run geocode:validate` | Re-check address-based geocodes with structured search |
 | `npm run backfill:geometry [year]` | Re-derive answer distributions, gender splits and background charts from PDF bar geometry (no full re-parse) |
+| `npm run backfill:comparison [year]` | Re-read each report's third comparison column name (district / private group / parent school) from the PDF header |
 | `npm run parse [year] -- --force --type=unit` | Re-parse only one report type |
 | `npm run validate:export` | Validate published JSON (invariants + PDF spot check) — run before pushing data |
 | `npm run test` | Run parser + normalize tests |
