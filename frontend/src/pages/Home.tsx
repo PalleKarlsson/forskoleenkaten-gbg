@@ -129,6 +129,8 @@ export function Home() {
           ))}
         </div>
 
+        {yearNote(selectedYear, yearSchools) && <p className="year-note">{yearNote(selectedYear, yearSchools)}</p>}
+
         <div className="area-grid" role="group" aria-label="Område">
           <button
             type="button"
@@ -181,6 +183,17 @@ export function Home() {
       </section>
     </div>
   );
+}
+
+/** Explains years whose coverage or scale differs from the rest. */
+function yearNote(year: number | null, schools: SchoolEntry[]): string | null {
+  if (!year || schools.length === 0) return null;
+  if (schools.every((s) => /fristående/i.test(s.areaName)))
+    return `${year} publicerade staden bara resultat för fristående förskolor.`;
+  if (year <= 2009)
+    return `${year} besvarades enkäten på en skala 1–10 (barnens egen enkät 1–3). Jämför helst förskolor inom samma år.`;
+  if (year <= 2018) return `${year} besvarades enkäten på en skala 1–7. Från 2020 används skalan 1–5.`;
+  return null;
 }
 
 function SchoolRow({ school, sortedScores, showArea }: { school: SchoolEntry; sortedScores: number[]; showArea: boolean }) {

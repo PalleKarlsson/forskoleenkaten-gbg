@@ -1227,6 +1227,12 @@ a {
   }
 }
 
+.year-note {
+  margin: -4px 0 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .tag-few {
   display: inline-block;
   margin-left: 6px;
