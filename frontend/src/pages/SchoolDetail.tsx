@@ -221,6 +221,7 @@ export function SchoolDetail() {
                 Originalrapport (PDF) ↗
               </a>
             )}
+            {reportId && <ShareButton schoolId={detail.schoolId} reportId={reportId} name={detail.schoolName} />}
           </div>
         </div>
 
@@ -408,6 +409,33 @@ function MeansTable({ means }: { means: SchoolDetailType["means"] }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/**
+ * Shares /f/<schoolId>/?r=<reportId>: a static page with the preschool's own link
+ * preview (see scripts/share-pages.mjs) that forwards to this report.
+ */
+function ShareButton({ schoolId, reportId, name }: { schoolId: number; reportId: number; name: string }) {
+  const [copied, setCopied] = useState(false);
+  const url = `${window.location.origin}/f/${schoolId}/?r=${reportId}`;
+  const share = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: name, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // share sheet dismissed or clipboard blocked — nothing to do
+    }
+  };
+  return (
+    <button type="button" className="btn btn--ghost" onClick={share} aria-live="polite">
+      {copied ? "Länk kopierad ✓" : "Dela"}
+    </button>
   );
 }
 
