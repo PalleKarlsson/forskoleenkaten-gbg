@@ -14,6 +14,8 @@ import {
   TooltipComponent,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
+// ECharts 6 ignores grid.containLabel unless this is registered; our charts rely on it
+import { LegacyGridContainLabel } from "echarts/features";
 import { useMemo } from "react";
 import { cssVar, useTheme } from "../theme.ts";
 
@@ -25,6 +27,7 @@ echarts.use([
   TitleComponent,
   TooltipComponent,
   CanvasRenderer,
+  LegacyGridContainLabel,
 ]);
 
 /**
