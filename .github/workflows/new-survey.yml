@@ -28,8 +28,14 @@ jobs:
           latest=$(jq '[.schools[].year] | max' frontend/public/data/index.json)
           next=$((latest + 1))
           echo "latest=$latest next=$next"
-          html=$(curl -sfL --retry 3 -A "forskoleenkaten-gbg new-survey check" \
-            "https://enkater.goteborg.se/ListEnkater.aspx?Kat=$next") || { echo "site unreachable"; exit 0; }
+          code=$(curl -sL --retry 3 -o page.html -w '%{http_code}' -A "forskoleenkaten-gbg new-survey check" \
+            "https://enkater.goteborg.se/ListEnkater.aspx?Kat=$next") || code="curl exit $?"
+          echo "HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::enkater.goteborg.se answered '$code' — the check can't see the site"
+            exit 1
+          fi
+          html=$(cat page.html)
           # The year page links to a preschool category ("…förskola…", URL-encoded or not)
           if echo "$html" | grep -iE 'href="[^"]*ListEnkater[^"]*(f%c3%b6rskola|förskola)' >/dev/null; then
             echo "found=true" >> "$GITHUB_OUTPUT"
