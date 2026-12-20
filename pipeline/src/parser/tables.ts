@@ -766,7 +766,11 @@ function parseMeanRowsEcers(text: string): { rows: MeanRow[]; historicalYears: n
   const ecersAreas = ["Förutsättningar", "Lärande", "Helhetsbedömning"];
 
   // Detect dual-column format: "SDN  Göteborg" or "Enhet  Göteborg" in header
-  const hasDualColumns = /Medelvärde\s*\n?\s*(SDN|Enhet)\s+(Göteborg|G.teborg)/m.test(text)
+  // Unit (avdelning) reports: "Medelvärde / Avd  Enhet" — the unit's own value
+  // first, then the whole preschool's.
+  const unitFirst = /^\s*Avd\s+Enhet\s*$/m.test(text);
+  const hasDualColumns = unitFirst
+    || /Medelvärde\s*\n?\s*(SDN|Enhet)\s+(Göteborg|G.teborg)/m.test(text)
     || /SDN\s+Göteborg/m.test(text);
 
   // Mean value regex: one or two decimal numbers at end of line
@@ -823,10 +827,14 @@ function parseMeanRowsEcers(text: string): { rows: MeanRow[]; historicalYears: n
         const val1 = parseFloat(dualMatch[1].replace(",", "."));
         const val2 = parseFloat(dualMatch[2].replace(",", "."));
         if (val1 >= 1.0 && val1 <= 7.0 && val2 >= 1.0 && val2 <= 7.0) {
-          // In district-level reports: first is SDN (district), second is Göteborg
-          meanDistrict = val1;
-          meanGoteborg = val2;
-          meanSchool = val1; // Use district value as the primary value
+          if (unitFirst) {
+            meanSchool = val1; // the unit's own column; val2 is the parent preschool
+          } else {
+            // In district-level reports: first is SDN (district), second is Göteborg
+            meanDistrict = val1;
+            meanGoteborg = val2;
+            meanSchool = val1; // Use district value as the primary value
+          }
           matchLength = dualMatch[0].length;
           foundMean = true;
         }
