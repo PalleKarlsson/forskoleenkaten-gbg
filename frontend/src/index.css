@@ -1227,6 +1227,13 @@ a {
   }
 }
 
+.section-lead {
+  margin: -4px 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 70ch;
+}
+
 .year-note {
   margin: -4px 0 14px;
   font-size: 13px;

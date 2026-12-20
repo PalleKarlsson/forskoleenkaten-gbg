@@ -5,6 +5,7 @@ import type { Index } from "../data/client.ts";
 import { percentileColor, percentileRank } from "../utils/score.ts";
 import type { SchoolDetail as SchoolDetailType, MeanEntry, UnitMeanEntry } from "../data/client.ts";
 import { ResponseDistribution } from "../components/ResponseDistribution.tsx";
+import { RankHistoryChart } from "../components/RankHistoryChart.tsx";
 import { TrendChart } from "../components/TrendChart.tsx";
 import { GenderSplitChart } from "../components/GenderSplitChart.tsx";
 import { DemographicsPanel } from "../components/DemographicsPanel.tsx";
@@ -111,6 +112,22 @@ export function SchoolDetail() {
     const pct = percentileRank(me.avgNormalized, sorted);
     return pct == null ? null : { mean: me.avgMean, pct, color: percentileColor(me.avgNormalized, sorted) };
   }, [index, detail]);
+
+  // The school's standing per year (comparable across scale changes)
+  const rankHistory = useMemo(() => {
+    if (!index || !detail || !standing) return [];
+    const byYear = new Map<number, number[]>();
+    for (const s of index.schools) {
+      if (s.avgNormalized == null || s.category === "barn") continue;
+      if (!byYear.has(s.year)) byYear.set(s.year, []);
+      byYear.get(s.year)!.push(s.avgNormalized);
+    }
+    for (const list of byYear.values()) list.sort((a, b) => a - b);
+    return index.schools
+      .filter((s) => s.id === detail.schoolId && s.avgNormalized != null && s.category !== "barn")
+      .map((s) => ({ year: s.year, pct: Math.round((percentileRank(s.avgNormalized, byYear.get(s.year)!) ?? 0) * 100) }))
+      .sort((a, b) => a.year - b.year);
+  }, [index, detail, standing]);
 
   if (error) {
     return (
@@ -248,6 +265,16 @@ export function SchoolDetail() {
         {detail.means.length > 0 && (
           <Section title="Frågeområden jämfört med Göteborg">
             <AreaScoreCards means={detail.means} scaleMin={scaleMinOf(detail.scale)} scaleMax={scaleMaxOf(detail.scale)} />
+          </Section>
+        )}
+
+        {rankHistory.length >= 2 && (
+          <Section title="Placering över tid">
+            <p className="section-lead">
+              Andel av årets förskolor i Göteborg som fick ett lägre snittbetyg. Skalan har bytts flera gånger, men
+              placeringen går att jämföra mellan åren.
+            </p>
+            <RankHistoryChart points={rankHistory} currentYear={detail.year} />
           </Section>
         )}
 
