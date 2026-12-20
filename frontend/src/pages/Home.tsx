@@ -105,6 +105,7 @@ export function Home() {
         <div className="browse-search">
           <SchoolSearch
             schools={index.schools}
+            aliases={index.aliases}
             onSelect={(school, unitReportId) => {
               const id = unitReportId ?? school.reportId;
               if (id) navigate(`/school/${id}`);

@@ -10,10 +10,12 @@ interface SearchResult {
 
 interface Props {
   schools: SchoolEntry[];
+  /** Earlier names per school id (index.aliases) */
+  aliases?: Record<string, string[]>;
   onSelect: (school: SchoolEntry, unitReportId?: number) => void;
 }
 
-export function SchoolSearch({ schools, onSelect }: Props) {
+export function SchoolSearch({ schools, aliases, onSelect }: Props) {
   const [search, setSearch] = useState("");
 
   const filtered = useMemo(() => {
@@ -22,12 +24,13 @@ export function SchoolSearch({ schools, onSelect }: Props) {
     const results: SearchResult[] = [];
 
     for (const s of schools) {
-      // Match school name or area name
-      if (s.name.toLowerCase().includes(q) || s.areaName.toLowerCase().includes(q)) {
+      // Match school name, area name or an earlier name of the school
+      const alias = s.name.toLowerCase().includes(q) ? undefined : aliases?.[s.id]?.find((a) => a.toLowerCase().includes(q));
+      if (s.name.toLowerCase().includes(q) || s.areaName.toLowerCase().includes(q) || alias) {
         results.push({
           school: s,
           displayName: s.name,
-          subtitle: `${s.areaName} · ${s.year}${s.avgMean !== null ? ` · Snitt ${s.avgMean.toFixed(2)}` : ""}`,
+          subtitle: `${alias ? `Tidigare ”${alias}” · ` : ""}${s.areaName} · ${s.year}${s.avgMean !== null ? ` · Snitt ${s.avgMean.toFixed(2)}` : ""}`,
         });
       }
 
@@ -49,7 +52,7 @@ export function SchoolSearch({ schools, onSelect }: Props) {
     }
 
     return results.slice(0, 20);
-  }, [search, schools]);
+  }, [search, schools, aliases]);
 
   return (
     <div style={{ position: "relative" }}>

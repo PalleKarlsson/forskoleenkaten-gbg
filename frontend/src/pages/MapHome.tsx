@@ -179,13 +179,22 @@ export function MapHome() {
     const schoolHits: Suggestion[] =
       q.length >= 2
         ? schoolsWithCoords
-            .filter((s) => s.name.toLowerCase().includes(q))
+            .map((s) => ({
+              s,
+              alias: s.name.toLowerCase().includes(q) ? null : index?.aliases?.[s.id]?.find((a) => a.toLowerCase().includes(q)),
+            }))
+            .filter(({ s, alias }) => alias || s.name.toLowerCase().includes(q))
             .slice(0, 5)
-            .map((s) => ({ kind: "school", label: s.name, sub: s.areaName, school: s }))
+            .map(({ s, alias }) => ({
+              kind: "school",
+              label: s.name,
+              sub: alias ? `Tidigare ”${alias}” · ${s.areaName}` : s.areaName,
+              school: s,
+            }))
         : [];
     const addressHits: Suggestion[] = addressResults.map((r) => ({ kind: "address", label: r.displayName, lat: r.lat, lng: r.lng }));
     return [...schoolHits, ...addressHits];
-  }, [addressInput, schoolsWithCoords, addressResults]);
+  }, [addressInput, schoolsWithCoords, addressResults, index]);
 
   const choose = (sg: Suggestion) => {
     if (sg.kind === "school") focusSchool(sg.school);
@@ -234,6 +243,8 @@ export function MapHome() {
               }}
               placeholder="Sök adress eller förskola…"
               aria-label="Sök adress eller förskola"
+              role="combobox"
+              aria-controls="map-suggestions"
               aria-autocomplete="list"
               aria-expanded={showSuggestions && suggestions.length > 0}
             />
@@ -253,7 +264,7 @@ export function MapHome() {
             </button>
           </div>
           {showSuggestions && (suggestions.length > 0 || addressLoading) && (
-            <ul className="map-overlay suggestions" role="listbox">
+            <ul id="map-suggestions" className="map-overlay suggestions" role="listbox">
               {suggestions.map((sg, i) => (
                 <li
                   key={`${sg.kind}-${i}`}
@@ -326,6 +337,8 @@ export function MapHome() {
               key={s.id}
               position={[s.lat!, s.lng!]}
               icon={schoolIcon(color)}
+              title={s.name}
+              alt={s.name}
               ref={(m) => {
                 if (m) markerRefs.current.set(s.id, m);
                 else markerRefs.current.delete(s.id);

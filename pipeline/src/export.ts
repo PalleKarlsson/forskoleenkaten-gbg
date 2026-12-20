@@ -226,6 +226,7 @@ async function exportIndex() {
         if (allUnits.length > 0) entry.units = allUnits;
         return entry;
       }),
+    aliases: await schoolAliases(),
   };
 
   await writeJson(join(DATA_DIR, "index.json"), index);
@@ -297,6 +298,36 @@ async function exportAreaSchools() {
   }
 
   console.log(`Exported ${fileCount} area school files`);
+}
+
+/**
+ * Earlier names a school was published under ("Förskolan Januarigatan 5" for
+ * "Januarigatan 5 förskola"), so searching an old name still finds it.
+ * Keyed by school id; trivial spelling/case variants are left out.
+ */
+async function schoolAliases(): Promise<Record<number, string[]>> {
+  const rows = await query(
+    `SELECT DISTINCT school_id, original_name, clean_name FROM (
+       SELECT v.school_id, v.original_name, s.clean_name
+       FROM school_name_variants v JOIN schools s ON s.id = v.school_id
+       UNION
+       -- 2007–09: each preschool's name is the unit name inside the district Excel file
+       SELECT pr.school_id, pr.unit_name, s.clean_name
+       FROM pdf_reports pr JOIN schools s ON s.id = pr.school_id
+       WHERE pr.year <= 2009 AND pr.unit_name IS NOT NULL AND pr.report_type <> 'total'
+     ) x
+     ORDER BY school_id, original_name`,
+  );
+  const key = (n: string) => n.toLowerCase().replace(/förskola[n]?|[^a-zåäöé0-9]/g, "");
+  const out: Record<number, string[]> = {};
+  for (const r of rows.rows) {
+    const name = String(r.original_name).replace(/\.(pdf|xlsx?)$/i, "").replace(/\s+/g, " ").trim();
+    // Skip URL slugs and names that searching the current name already covers
+    if (!name || /%[0-9a-f]{2}|\+/i.test(name) || key(r.clean_name).includes(key(name))) continue;
+    const list = (out[r.school_id] ??= []);
+    if (!list.some((n) => key(n) === key(name))) list.push(name);
+  }
+  return out;
 }
 
 /** Export detailed per-school report files */

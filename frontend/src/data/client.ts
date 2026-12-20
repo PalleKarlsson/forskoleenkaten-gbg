@@ -47,6 +47,8 @@ export interface Index {
   years: YearEntry[];
   areas: AreaEntry[];
   schools: SchoolEntry[];
+  /** Earlier names per school id, for search ("Förskolan Januarigatan 5") */
+  aliases?: Record<string, string[]>;
 }
 
 export interface AreaSchoolSummary {
