@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import ReactECharts from "./EChart.tsx";
 import type { SchoolDetail } from "../data/client.ts";
+import { labelsFor } from "./ResponseDistribution.tsx";
 
 interface Props {
   schools: SchoolDetail[];
@@ -16,14 +17,16 @@ const COLORS = {
   dontKnow: "var(--faint)",
 };
 
-const RESPONSE_KEYS = [
-  { key: "stronglyAgree" as const, label: "Instämmer helt", color: COLORS.stronglyAgree },
-  { key: "agree" as const, label: "Instämmer", color: COLORS.agree },
-  { key: "neither" as const, label: "Varken eller", color: COLORS.neither },
-  { key: "disagree" as const, label: "Instämmer inte", color: COLORS.disagree },
-  { key: "stronglyDisagree" as const, label: "Instämmer inte alls", color: COLORS.stronglyDisagree },
-  { key: "dontKnow" as const, label: "Vet inte", color: COLORS.dontKnow },
-];
+type Key = keyof typeof COLORS;
+
+/** Categories (with labels for the schools' scale) that the compared reports actually have */
+function responseKeys(schools: SchoolDetail[]) {
+  const scales = new Set(schools.map((s) => s.scale));
+  const labels = labelsFor(scales.size === 1 ? [...scales][0] : undefined);
+  return (Object.keys(COLORS) as Key[])
+    .filter((k) => labels[k] && schools.some((s) => s.responses.some((r) => r[k] != null)))
+    .map((key) => ({ key, label: labels[key], color: COLORS[key] }));
+}
 
 /** Build a question → area map from means */
 function buildQuestionAreaMap(schools: SchoolDetail[]): Map<string, string> {
@@ -81,7 +84,7 @@ export function CompareResponseDist({ schools }: Props) {
     }
 
     // Build series (one per response category)
-    const seriesList = RESPONSE_KEYS.map(({ key, label, color }) => ({
+    const seriesList = responseKeys(schools).map(({ key, label, color }) => ({
       name: label,
       type: "bar" as const,
       stack: "total",
@@ -112,7 +115,7 @@ export function CompareResponseDist({ schools }: Props) {
       axisPointer: { type: "shadow" },
     },
     legend: {
-      data: RESPONSE_KEYS.map((r) => r.label),
+      data: responseKeys(schools).map((r) => r.label),
       bottom: 0,
       textStyle: { fontSize: 11 },
     },

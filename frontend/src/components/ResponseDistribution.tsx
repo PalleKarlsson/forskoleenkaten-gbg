@@ -18,7 +18,7 @@ const COLORS = {
 
 type Key = keyof typeof COLORS;
 
-function labelsFor(scale: string | undefined): Record<Key, string> {
+export function labelsFor(scale: string | undefined): Record<Key, string> {
   if (scale === "1-10")
     return { stronglyAgree: "Högt (8–10)", agree: "", neither: "Mellan (5–7)", disagree: "", stronglyDisagree: "Lågt (1–4)", dontKnow: "Ej svar" };
   if (scale === "1-3")
