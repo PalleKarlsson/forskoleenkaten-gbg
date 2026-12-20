@@ -235,6 +235,11 @@ describe("cleanUnitName", () => {
     strictEqual(cleanUnitName("Rapport_Pärlan"), "Pärlan");
     strictEqual(cleanUnitName("Rapport_Ädelstenarna 2"), "Ädelstenarna 2");
   });
+  it("keeps age ranges but drops numeric prefixes", () => {
+    strictEqual(cleanUnitName("1- 5 år"), "1- 5 år");
+    strictEqual(cleanUnitName("1-5 år"), "1-5 år");
+    strictEqual(cleanUnitName("08_Grodan"), "Grodan");
+  });
   it("drops file extensions and ALL CAPS", () => {
     strictEqual(cleanUnitName("Grodan.pdf"), "Grodan");
   });

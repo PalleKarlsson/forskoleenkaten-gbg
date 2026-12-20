@@ -56,7 +56,8 @@ export function cleanUnitName(name: string | null): string | null {
     .replace(/\.(pdf|xlsx?)$/i, "")
     .replace(/^Rapport_/i, "") // 2016–18 file names: "Rapport_Pärlan.pdf"
     .replace(/_empty$/i, "")
-    .replace(/^\d{1,2}[\s_-]+(?=\D)/, "").replace(/\s+/g, " ").trim();
+    // "08_Grodan" → "Grodan", but keep age ranges like "1- 5 år"
+    .replace(/^\d{1,2}[\s_-]+(?=[^\d\s])/, "").replace(/\s+/g, " ").trim();
   if (isAllCaps(s) && s.replace(/[^A-Za-zÅÄÖåäöÉé]/g, "").length > 3) s = titleCaseFromAllCaps(s);
   return s;
 }
