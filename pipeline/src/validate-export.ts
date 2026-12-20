@@ -287,8 +287,16 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
       const uv = ud.means.filter((m) => !isNki(m.question) && m.school != null).map((m) => m.school!);
       const ua = uv.length ? uv.reduce((a, b) => a + b, 0) / uv.length : null;
       if (ua != null && u.avgMean != null && !near(ua, u.avgMean, 0.011)) { bad++; add({ check: "F", sev: "error", msg: `unit ${u.name} avgMean ${u.avgMean} ≠ detail ${ua.toFixed(2)}`, year: s.year, school: s.name }); }
-      if (u.avgMean != null && s.avgMean != null && u.avgMean === s.avgMean && (s.units?.length ?? 0) > 1 && s.units!.every((x) => x.avgMean === s.avgMean))
-        { bad++; add({ check: "F", sev: "error", msg: `all units share the school's avgMean ${s.avgMean} (unit column not parsed?)`, year: s.year, school: s.name }); break; }
+      if (u.avgMean != null && s.avgMean != null && u.avgMean === s.avgMean && (s.units?.length ?? 0) > 1 && s.units!.every((x) => x.avgMean === s.avgMean)) {
+        // Averages can coincide after rounding; only flag when every question matches the school's value
+        const schoolQ = new Map(d.means.filter((m) => m.school != null).map((m) => [m.question, m.school!]));
+        const sameAll = (s.units ?? []).every((x) => {
+          const xd = x.reportId ? detail(x.reportId) : null;
+          return !!xd && xd.means.every((m) => m.school == null || schoolQ.get(m.question) === m.school);
+        });
+        if (sameAll) { bad++; add({ check: "F", sev: "error", msg: `all units share the school's means (unit column not parsed?)`, year: s.year, school: s.name }); }
+        break;
+      }
     }
   }
   stats["F.issues"] = bad;
