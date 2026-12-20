@@ -5,6 +5,7 @@
 
 const KNOWN_LOWER_WORDS = new Set([
   "förskola", "förskolan", "föräldrakooperativ", "föräldrakooperativet", "och", "i",
+  "år", "års", "på", "med", "för", "av", "till", "vid",
 ]);
 
 /** Check if a string is ALL CAPS (only looking at letter characters). */

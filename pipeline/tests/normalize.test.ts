@@ -240,6 +240,9 @@ describe("cleanUnitName", () => {
     strictEqual(cleanUnitName("1-5 år"), "1-5 år");
     strictEqual(cleanUnitName("08_Grodan"), "Grodan");
   });
+  it("keeps small words lower-case when fixing ALL CAPS", () => {
+    strictEqual(cleanUnitName("KOTTEN 1-5 ÅR"), "Kotten 1-5 år");
+  });
   it("drops file extensions and ALL CAPS", () => {
     strictEqual(cleanUnitName("Grodan.pdf"), "Grodan");
   });
