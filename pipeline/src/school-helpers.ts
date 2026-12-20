@@ -76,3 +76,22 @@ export async function findOrCreateSchool(
 
   return schoolId;
 }
+
+/**
+ * Index of the "-" that separates school from unit in a 2020 file name, or -1.
+ * Hyphens inside a house-number range ("Prästgårdsängen 2-6", "1- 5 år") or
+ * inside parentheses ("Bergsgårdsgärdet 54 (1-2 år)") belong to the name.
+ */
+export function schoolUnitSeparator(s: string): number {
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === "(") depth++;
+    else if (c === ")") depth = Math.max(0, depth - 1);
+    else if (c === "-" && depth === 0) {
+      const inRange = /\d/.test(s[i - 1] ?? "") && /^\s?\d/.test(s.slice(i + 1));
+      if (!inRange) return i;
+    }
+  }
+  return -1;
+}

@@ -8,7 +8,7 @@ import * as cheerio from "cheerio";
 import { query, ensureSchema } from "./db.js";
 import pool from "./db.js";
 import { computeCleanName } from "./normalize.js";
-import { findOrCreateSchool } from "./school-helpers.js";
+import { findOrCreateSchool, schoolUnitSeparator } from "./school-helpers.js";
 
 const BASE_URL = "https://enkater.goteborg.se";
 const DELAY_MS = 500;
@@ -338,9 +338,9 @@ function parseSchoolFromLinkTextRaw(linkText: string): { schoolName: string; uni
   const dashMatch = linkText.match(/^GR-[^-]+-[^-]+-(.+?)(?:_\d{4})?\.pdf$/i);
   if (dashMatch) {
     const remainder = dashMatch[1]; // "Albotorget 5-Junibacken" or "Albotorget 5"
-    const dashParts = remainder.split("-");
-    const schoolName = dashParts[0].trim();
-    const unitName = dashParts.length >= 2 ? dashParts.slice(1).join("-").trim() : null;
+    const cut = schoolUnitSeparator(remainder);
+    const schoolName = (cut < 0 ? remainder : remainder.slice(0, cut)).trim();
+    const unitName = cut < 0 ? null : remainder.slice(cut + 1).trim() || null;
     return { schoolName, unitName };
   }
 

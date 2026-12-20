@@ -17,7 +17,7 @@
     "geocode:import": "tsx src/geocode-import.ts",
     "geocode:osm": "tsx src/geocode-osm.ts",
     "schema": "tsx src/schema-runner.ts",
-    "test": "node --import tsx --test tests/parse.test.ts tests/normalize.test.ts tests/bars.test.ts",
+    "test": "node --import tsx --test tests/parse.test.ts tests/normalize.test.ts tests/bars.test.ts tests/school-helpers.test.ts",
     "typecheck": "tsc -p tsconfig.check.json",
     "test:snapshot": "tsx tests/generate-snapshots.ts",
     "validate:export": "tsx src/validate-export.ts --pdf-sample=60",
