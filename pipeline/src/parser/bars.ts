@@ -172,13 +172,21 @@ export function barsOnPage(pageSvg: string, pageHtml: string): BarRow[] {
     (/Instämmer inte alls/.test(pageText) && !/\+/.test(pageText) && !/Högst\s+andel/i.test(pageText) ? KNOWN_PALETTE : null);
   if (!legend) return [];
 
-  const segs = rects.filter((r) => legend.has(r.color) && r.h >= 4 && r.h <= 60 && !(r.w < 9 && Math.abs(r.w - r.h) < 1));
+  const segs = rects.filter((r) => legend.has(r.color) && r.h >= 4 && r.h <= 60);
   const rows: { cy: number; segs: Rect[] }[] = [];
   for (const r of [...segs].sort((a, b) => a.cy - b.cy)) {
     const last = rows[rows.length - 1];
     if (last && Math.abs(last.cy - r.cy) < 2) last.segs.push(r);
     else rows.push({ cy: r.cy, segs: [r] });
   }
+  // Small squares are legend markers — unless they join another segment of the
+  // row: with ~8 px bars, a one-answer segment (2.4 % of 41) is also ~7.4 × 8.
+  const isSquare = (r: Rect) => r.w < 9 && Math.abs(r.w - r.h) < 1;
+  for (const row of rows) {
+    row.segs = row.segs.filter((r) => !isSquare(r) || row.segs.some((o) =>
+      o !== r && (Math.abs(o.x + o.w - r.x) < 1 || Math.abs(r.x + r.w - o.x) < 1)));
+  }
+  for (let i = rows.length - 1; i >= 0; i--) if (rows[i].segs.length === 0) rows.splice(i, 1);
   if (rows.length === 0) return [];
   const widths = rows.map((r) => r.segs.reduce((a, s) => a + s.w, 0));
   const full = Math.max(...widths);
