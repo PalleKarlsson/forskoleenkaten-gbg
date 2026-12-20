@@ -31,6 +31,13 @@ export function About() {
         vårdnadshavare.
       </p>
       <p style={p}>
+        Enkäten har bytt skala flera gånger: 2007–2009 svarade vårdnadshavarna på en skala 1–10, 2015–2018 på
+        1–7 och från 2020 på 1–5 (för 2010–2014 och 2019 finns inga förskoleresultat publicerade). Snittbetygen går därför
+        inte att jämföra rakt av mellan de perioderna. Diagrammet <em>Placering över tid</em> på varje
+        förskolesida visar i stället hur stor andel av årets förskolor som fick ett lägre snitt, vilket går att
+        följa över alla år.
+      </p>
+      <p style={p}>
         Från 2025 redovisar staden uppskalade (viktade) resultat. Då räknas även tidigare år om på
         samma sätt, så jämförelsevärden för äldre år i en ny rapport kan skilja sig någon hundradel
         från vad som stod i den årets egen rapport.
