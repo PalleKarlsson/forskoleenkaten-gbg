@@ -48,6 +48,13 @@ function MapController({ center, zoom }: { center: [number, number] | null; zoom
 const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
+type SchoolType = "alla" | "kommunal" | "fristaende";
+
+/** Independent (non-municipal) preschools are filed under a "Fristående …" area. */
+function isFristaende(s: SchoolEntry): boolean {
+  return /fristående/i.test(s.areaName);
+}
+
 type Suggestion =
   | { kind: "school"; label: string; sub: string; school: SchoolEntry }
   | { kind: "address"; label: string; lat: number; lng: number };
@@ -58,8 +65,18 @@ export function MapHome() {
   const urlYear = Number(searchParams.get("ar")) || null;
   const [latestYear, setLatestYear] = useState<number | null>(null);
   const selectedYear = urlYear ?? latestYear;
-  const setSelectedYear = (year: number) =>
-    setSearchParams(year === latestYear ? {} : { ar: String(year) }, { replace: true });
+  const typeParam = searchParams.get("typ");
+  const schoolType: SchoolType = typeParam === "kommunal" || typeParam === "fristaende" ? typeParam : "alla";
+  const updateParams = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(searchParams);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null) next.delete(k);
+      else next.set(k, v);
+    }
+    setSearchParams(next, { replace: true });
+  };
+  const setSelectedYear = (year: number) => updateParams({ ar: year === latestYear ? null : String(year) });
+  const setSchoolType = (t: SchoolType) => updateParams({ typ: t === "alla" ? null : t });
   const [error, setError] = useState<string | null>(null);
   const [addressInput, setAddressInput] = useState("");
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -85,9 +102,15 @@ export function MapHome() {
     return index.schools.filter((s) => s.year === selectedYear);
   }, [index, selectedYear]);
 
+  // Colours rank a school among all of the year's schools, whatever the filter
+  const shownSchools = useMemo(
+    () => (schoolType === "alla" ? yearSchools : yearSchools.filter((s) => isFristaende(s) === (schoolType === "fristaende"))),
+    [yearSchools, schoolType],
+  );
+
   const schoolsWithCoords = useMemo(
-    () => yearSchools.filter((s) => s.lat != null && s.lng != null),
-    [yearSchools],
+    () => shownSchools.filter((s) => s.lat != null && s.lng != null),
+    [shownSchools],
   );
 
   const sortedScores = useMemo(
@@ -100,8 +123,8 @@ export function MapHome() {
   );
 
   const schoolsWithoutCoords = useMemo(
-    () => yearSchools.filter((s) => s.lat == null || s.lng == null),
-    [yearSchools],
+    () => shownSchools.filter((s) => s.lat == null || s.lng == null),
+    [shownSchools],
   );
 
   const nearbySchools = useMemo(() => {
@@ -263,6 +286,17 @@ export function MapHome() {
               {y.year}
             </option>
           ))}
+        </select>
+
+        <select
+          className="map-overlay year-select"
+          value={schoolType}
+          onChange={(e) => setSchoolType(e.target.value as SchoolType)}
+          aria-label="Visa kommunala eller fristående förskolor"
+        >
+          <option value="alla">Alla förskolor</option>
+          <option value="kommunal">Kommunala</option>
+          <option value="fristaende">Fristående</option>
         </select>
 
         <div className="map-overlay legend" title="Färg efter placering bland årets förskolor (femtedelar av snittbetyget)">
