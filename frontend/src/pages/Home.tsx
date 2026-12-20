@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { loadIndex } from "../data/client.ts";
 import type { Index, SchoolEntry } from "../data/client.ts";
 import { SchoolSearch } from "../components/SchoolSearch.tsx";
+import { useTitle } from "../hooks/useTitle.ts";
 import { percentileColor, percentileRank } from "../utils/score.ts";
 
 type SortKey = "score" | "name" | "svar";
@@ -14,6 +15,7 @@ const SORTS: { key: SortKey; label: string }[] = [
 ];
 
 export function Home() {
+  useTitle("Bläddra bland förskolor");
   const [index, setIndex] = useState<Index | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { useTitle } from "../hooks/useTitle.ts";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { loadIndex, loadSchoolDetail } from "../data/client.ts";
 import type { Index, SchoolDetail } from "../data/client.ts";
@@ -7,6 +8,7 @@ import { haversineKm } from "../utils/geo.ts";
 type SortMode = "distance" | "name" | "area" | "mean";
 
 export function ComparePicker() {
+  useTitle("Välj förskolor att jämföra");
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const fromId = Number(searchParams.get("from")) || null;

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { loadSchoolDetail } from "../data/client.ts";
+import { useTitle } from "../hooks/useTitle.ts";
 import type { SchoolDetail } from "../data/client.ts";
 import { buildSchoolColorMap } from "../utils/colors.ts";
 import { SchoolCompare } from "../components/SchoolCompare.tsx";
@@ -34,6 +35,8 @@ export function Compare() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [searchParams]);
+
+  useTitle(schools.length ? `Jämför ${schools.map((s) => s.schoolName).join(" vs ")}` : "Jämför förskolor");
 
   const colorMap = useMemo(
     () => buildSchoolColorMap(schools.map((s) => s.id)),

@@ -1,9 +1,11 @@
 import { GOATCOUNTER_CODE } from "../analytics.ts";
+import { useTitle } from "../hooks/useTitle.ts";
 
 const p = { color: "var(--text-2)", lineHeight: 1.6, margin: "0 0 12px" } as const;
 const h2 = { fontSize: 18, margin: "28px 0 10px", paddingBottom: 6, borderBottom: "1px solid var(--border)" } as const;
 
 export function About() {
+  useTitle("Om");
   return (
     <div style={{ maxWidth: 760, margin: "0 auto", padding: "16px 16px 48px" }}>
       <h1 style={{ fontSize: 24, margin: "8px 0 16px" }}>Om Förskoleenkäten Göteborg</h1>
