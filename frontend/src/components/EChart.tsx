@@ -49,7 +49,7 @@ export default function ReactECharts(props: Omit<EChartsReactProps, "echarts">) 
   const option = useMemo(() => {
     const base = props.option?.color ? props.option : { color: mode === "dark" ? PALETTE_DARK : PALETTE_LIGHT, ...props.option };
     return resolveVars({
-      textStyle: { fontFamily: "Figtree, system-ui, sans-serif" },
+      textStyle: { fontFamily: "'Figtree Variable', Figtree, system-ui, sans-serif" },
       ...base,
       backgroundColor: "transparent",
     });
