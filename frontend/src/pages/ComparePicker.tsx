@@ -84,7 +84,7 @@ export function ComparePicker() {
         );
         break;
       case "mean":
-        sorted.sort((a, b) => (b.avgMean ?? 0) - (a.avgMean ?? 0));
+        sorted.sort((a, b) => (b.avgNormalized ?? 0) - (a.avgNormalized ?? 0));
         break;
     }
     return sorted;

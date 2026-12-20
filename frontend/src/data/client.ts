@@ -32,6 +32,8 @@ export interface SchoolEntry {
   reportId: number | null;
   avgMean: number | null;
   avgNormalized: number | null;
+  /** Answer scale, e.g. "1-5" (2020+), "1-7" (2015–18), "1-3"/"1-10" (2007–09) */
+  scale?: string;
   respondents: number | null;
   responseRate: number | null;
   lat: number | null;

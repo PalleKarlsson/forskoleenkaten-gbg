@@ -60,8 +60,11 @@ export function Home() {
       .filter((a) => a.year === selectedYear)
       .map((a) => {
         const list = yearSchools.filter((s) => s.areaId === a.id);
-        const means = list.map((s) => s.avgMean).filter((v): v is number => v != null);
-        return { ...a, count: list.length, avg: means.length ? means.reduce((x, y) => x + y, 0) / means.length : null };
+        const withMean = list.filter((s) => s.avgMean != null);
+        // 2007–09 mixed a 1–3 and a 1–10 scale; an average across both means nothing
+        const oneScale = new Set(withMean.map((s) => s.scale)).size === 1;
+        const avg = withMean.length && oneScale ? withMean.reduce((x, s) => x + s.avgMean!, 0) / withMean.length : null;
+        return { ...a, count: list.length, avg };
       })
       .filter((a) => a.count > 0)
       .sort((a, b) => a.name.localeCompare(b.name, "sv"));
@@ -72,7 +75,7 @@ export function Home() {
     return [...list].sort((a, b) => {
       if (sort === "name") return a.name.localeCompare(b.name, "sv");
       if (sort === "svar") return (b.respondents ?? -1) - (a.respondents ?? -1);
-      return (b.avgMean ?? -1) - (a.avgMean ?? -1);
+      return (b.avgNormalized ?? -1) - (a.avgNormalized ?? -1);
     });
   }, [yearSchools, selectedArea, sort]);
 
@@ -184,8 +187,10 @@ function SchoolRow({ school, sortedScores, showArea }: { school: SchoolEntry; so
   const units = school.units ?? [];
   const color = percentileColor(school.avgNormalized ?? null, sortedScores);
   const pct = percentileRank(school.avgNormalized ?? null, sortedScores);
-  // Bar spans the 3.0–5.0 range where nearly all schools fall
-  const bar = school.avgMean != null ? Math.max(0, Math.min(1, (school.avgMean - 3) / 2)) : 0;
+  // Bar spans the top half of the scale (3.0–5.0 on 1–5), where nearly all schools fall
+  const norm = school.avgNormalized;
+  const bar = norm != null ? Math.max(0, Math.min(1, (norm - 50) / 50)) : 0;
+  const scaleMax = school.scale && school.scale !== "1-5" ? school.scale.split("-")[1] : null;
 
   return (
     <li className="school-row">
@@ -203,11 +208,14 @@ function SchoolRow({ school, sortedScores, showArea }: { school: SchoolEntry; so
             )}
           </span>
         </div>
-        <div className="score-cell" aria-label={school.avgMean != null ? `Snitt ${school.avgMean.toFixed(2)}` : "Ingen data"}>
+        <div className="score-cell" aria-label={school.avgMean != null ? `Snitt ${school.avgMean.toFixed(2)}${scaleMax ? ` av ${scaleMax}` : ""}` : "Ingen data"}>
           <span className="score-bar">
             <span style={{ width: `${bar * 100}%`, background: color }} />
           </span>
-          <strong>{school.avgMean != null ? school.avgMean.toFixed(2) : "—"}</strong>
+          <strong>
+            {school.avgMean != null ? school.avgMean.toFixed(2) : "—"}
+            {school.avgMean != null && scaleMax && <small className="score-scale">/{scaleMax}</small>}
+          </strong>
         </div>
         {units.length > 0 ? (
           <button type="button" className="units-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
