@@ -7,7 +7,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const pipelineEnv = resolve(__dirname, "../../pipeline/.env");
 if (existsSync(pipelineEnv)) {
   const dotenv = await import("dotenv");
-  dotenv.config({ path: pipelineEnv });
+  dotenv.config({ path: pipelineEnv, quiet: true });
 }
 
 import express from "express";

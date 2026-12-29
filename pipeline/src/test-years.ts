@@ -6,7 +6,7 @@
  * Run: npx tsx src/test-years.ts
  */
 import "dotenv/config";
-import * as cheerio from "cheerio";
+import { parseLinks, yearHints } from "./html.js";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { parseTables, extractLayoutText } from "./parser/tables.js";
@@ -33,42 +33,11 @@ async function fetchPage(url: string): Promise<string> {
   return res.text();
 }
 
-function parseLinks(html: string): Array<{ name: string; href: string }> {
-  const $ = cheerio.load(html);
-  const links: Array<{ name: string; href: string }> = [];
-  $("a").each((_, el) => {
-    const href = $(el).attr("href") || "";
-    const name = $(el).text().trim();
-    if (name && href) links.push({ name, href });
-  });
-  return links;
-}
-
 /** Discover available years */
 async function discoverYears(): Promise<number[]> {
   const years: number[] = [];
   const html = await fetchPage(`${BASE_URL}/Default.aspx`);
-  const $ = cheerio.load(html);
-
-  $("a").each((_, el) => {
-    const href = $(el).attr("href") || "";
-    const match = href.match(/kat=(\d{4})/);
-    if (match) years.push(parseInt(match[1], 10));
-  });
-
-  $("[onclick]").each((_, el) => {
-    const onclick = $(el).attr("onclick") || "";
-    const m1 = onclick.match(/openPage\((\d{4})\)/);
-    if (m1) years.push(parseInt(m1[1], 10));
-    const m2 = onclick.match(/Kat=(\d{4})/);
-    if (m2) years.push(parseInt(m2[1], 10));
-  });
-
-  $(".ImageYearText, .ImageYearTextArkiv").each((_, el) => {
-    const text = $(el).text().trim();
-    const m = text.match(/^(\d{4})$/);
-    if (m) years.push(parseInt(m[1], 10));
-  });
+  years.push(...yearHints(html, { fromLinks: true }));
 
   return [...new Set(years)].sort((a, b) => b - a);
 }

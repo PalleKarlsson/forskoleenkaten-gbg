@@ -4,7 +4,7 @@
  * Run: npm run crawl
  */
 import "dotenv/config";
-import * as cheerio from "cheerio";
+import { parseLinks, yearHints } from "./html.js";
 import { query, ensureSchema } from "./db.js";
 import pool from "./db.js";
 import { computeCleanName } from "./normalize.js";
@@ -25,53 +25,13 @@ async function fetchPage(url: string): Promise<string> {
 
 // URL building is now inline in each discover function
 
-/** Extract links from a listing page. Returns [{name, path}] */
-function parseLinks(html: string): Array<{ name: string; href: string }> {
-  const $ = cheerio.load(html);
-  const links: Array<{ name: string; href: string }> = [];
-  $("a").each((_, el) => {
-    const href = $(el).attr("href") || "";
-    // Since the 2026 redesign, links wrap the label in a span next to a
-    // "N rapporter" count / "PDF" badge — prefer the label span when present.
-    const labelEl = $(el).find(".survey-link__text, .file-link__name").first();
-    const name = (labelEl.length ? labelEl.text() : $(el).text()).replace(/\s+/g, " ").trim();
-    if (name && href) {
-      links.push({ name, href });
-    }
-  });
-  return links;
-}
-
 /** Discover available years from the home page and category pages */
 async function discoverYears(): Promise<number[]> {
   const years: number[] = [];
 
   // 1. Check Default.aspx for links containing year in kat= parameter
   const html = await fetchPage(`${BASE_URL}/Default.aspx`);
-  const $ = cheerio.load(html);
-
-  // Links like href="ListEnkater.aspx?kat=2025%5cBARN__FORSKOLA"
-  $("a").each((_, el) => {
-    const href = $(el).attr("href") || "";
-    const match = href.match(/kat=(\d{4})/);
-    if (match) years.push(parseInt(match[1], 10));
-  });
-
-  // onclick handlers: openPage(2024) or window.open('...?Kat=2024', ...)
-  $("[onclick]").each((_, el) => {
-    const onclick = $(el).attr("onclick") || "";
-    const m1 = onclick.match(/openPage\((\d{4})\)/);
-    if (m1) years.push(parseInt(m1[1], 10));
-    const m2 = onclick.match(/Kat=(\d{4})/);
-    if (m2) years.push(parseInt(m2[1], 10));
-  });
-
-  // Also check .ImageYearText elements that contain plain year numbers
-  $(".ImageYearText, .ImageYearTextArkiv").each((_, el) => {
-    const text = $(el).text().trim();
-    const m = text.match(/^(\d{4})$/);
-    if (m) years.push(parseInt(m[1], 10));
-  });
+  years.push(...yearHints(html, { fromLinks: true }));
 
   // 2. If we found some years, also check a category page for the full year nav
   if (years.length > 0) {
@@ -81,19 +41,7 @@ async function discoverYears(): Promise<number[]> {
       const catHtml = await fetchPage(
         `${BASE_URL}/ListEnkater.aspx?kat=${sampleYear}%5cBARN__F%c3%96RSKOLA`,
       );
-      const $cat = cheerio.load(catHtml);
-      $cat("[onclick]").each((_, el) => {
-        const onclick = $cat(el).attr("onclick") || "";
-        const m1 = onclick.match(/openPage\((\d{4})\)/);
-        if (m1) years.push(parseInt(m1[1], 10));
-        const m2 = onclick.match(/Kat=(\d{4})/);
-        if (m2) years.push(parseInt(m2[1], 10));
-      });
-      $cat(".ImageYearText, .ImageYearTextArkiv").each((_, el) => {
-        const text = $cat(el).text().trim();
-        const m = text.match(/^(\d{4})$/);
-        if (m) years.push(parseInt(m[1], 10));
-      });
+      years.push(...yearHints(catHtml));
     } catch {
       // Non-critical — we still have years from Default.aspx
     }

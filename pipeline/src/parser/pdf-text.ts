@@ -35,7 +35,8 @@ export async function extractTextItems(
       for (let pageIdx = 0; pageIdx < data.Pages.length; pageIdx++) {
         const page = data.Pages[pageIdx];
         for (const text of page.Texts) {
-          const decoded = text.R.map((r) => decodeURIComponent(r.T)).join("");
+          // pdf2json 4+ returns plain text (v3 URI-encoded it)
+          const decoded = text.R.map((r) => r.T).join("");
           if (!decoded.trim()) continue;
 
           items.push({

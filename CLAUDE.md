@@ -29,7 +29,7 @@
 
 ### Prerequisites
 
-- Node.js (v18+)
+- Node.js (v24; pdf2json needs ≥ 22.23)
 - PostgreSQL with an empty database (`createdb gr_enkater`)
 - `cd pipeline && npm install`
 - Create `pipeline/.env` with database connection details
