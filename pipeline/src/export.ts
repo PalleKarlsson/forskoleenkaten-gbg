@@ -10,6 +10,7 @@ import { dirname } from "node:path";
 import { query, ensureSchema } from "./db.js";
 import pool from "./db.js";
 import { getScale, normalize, cleanUnitName, cleanAreaName } from "./normalize.js";
+import { loadScbData, registryDisplayName } from "./scb.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(__dirname, "../../frontend/public/data");
@@ -558,6 +559,30 @@ async function exportDetails() {
   console.log(`Exported ${fileCount} detail files`);
 }
 
+/**
+ * Export registry.json — every Gothenburg preschool in SCB's register, so the
+ * map can show the ones without survey results. Keeps the previous file if
+ * the register can't be read (no python3/pyproj, no network).
+ */
+async function exportRegistry() {
+  let entries;
+  try {
+    entries = await loadScbData();
+  } catch (err) {
+    console.warn(`Skipping registry.json (could not read the SCB register): ${err}`);
+    return;
+  }
+  const registry = entries.map((e) => ({
+    name: registryDisplayName(e.firma || e.foretag),
+    address: registryDisplayName(e.address),
+    lat: e.lat,
+    lng: e.lng,
+    fristaende: e.fristaende,
+  }));
+  await writeJson(join(DATA_DIR, "registry.json"), registry);
+  console.log(`Exported registry.json: ${registry.length} preschools from SCB's register`);
+}
+
 async function main() {
   await ensureSchema();
 
@@ -566,6 +591,7 @@ async function main() {
   await exportIndex();
   await exportAreaSchools();
   await exportDetails();
+  await exportRegistry();
 
   // Drop files for reports/areas that no longer exist (merged, deleted or marked 'total')
   for (const sub of ["schools", "detail"]) {

@@ -51,6 +51,15 @@ export interface Index {
   aliases?: Record<string, string[]>;
 }
 
+/** A preschool in SCB's register (registry.json), surveyed or not. */
+export interface RegistryEntry {
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  fristaende: boolean;
+}
+
 export interface AreaSchoolSummary {
   id: number;
   name: string;
@@ -150,6 +159,16 @@ export async function loadIndex(): Promise<Index> {
   if (!res.ok) throw new Error(`Failed to load index: ${res.status}`);
   indexCache = await res.json();
   return indexCache!;
+}
+
+let registryCache: RegistryEntry[] | null = null;
+
+/** SCB's preschool register; empty if the file is missing (it's optional). */
+export async function loadRegistry(): Promise<RegistryEntry[]> {
+  if (registryCache) return registryCache;
+  const res = await fetch(`${BASE}/registry.json`);
+  registryCache = res.ok ? await res.json() : [];
+  return registryCache!;
 }
 
 export async function loadAreaSchools(

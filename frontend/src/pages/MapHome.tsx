@@ -2,9 +2,11 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
-import { loadIndex } from "../data/client.ts";
-import type { Index, SchoolEntry } from "../data/client.ts";
+import { loadIndex, loadRegistry } from "../data/client.ts";
+import type { Index, RegistryEntry, SchoolEntry } from "../data/client.ts";
 import { haversineKm } from "../utils/geo.ts";
+import { buildPins, isFristaende, OLDER_RESULT_YEARS } from "../utils/pins.ts";
+import type { Pin } from "../utils/pins.ts";
 import { BAND_COLORS, NO_DATA_COLOR, percentileColor, percentileRank } from "../utils/score.ts";
 import { useAddressSearch } from "../hooks/useAddressSearch.ts";
 
@@ -12,17 +14,20 @@ const GOTHENBURG_CENTER: [number, number] = [57.7089, 11.9746];
 const DEFAULT_ZOOM = 12;
 
 const iconCache = new Map<string, L.DivIcon>();
-function schoolIcon(color: string): L.DivIcon {
-  let icon = iconCache.get(color);
+/** current: filled dot; older: ring in the colour of its latest result; none: small gray dot */
+function schoolIcon(color: string, kind: Pin["kind"]): L.DivIcon {
+  const key = `${kind}|${color}`;
+  let icon = iconCache.get(key);
   if (!icon) {
+    const style = kind === "older" ? `border-color:${color}` : `background:${color}`;
     icon = L.divIcon({
       className: "",
-      html: `<div class="school-dot" style="background:${color}"></div>`,
+      html: `<div class="school-dot school-dot--${kind}" style="${style}"></div>`,
       iconSize: [18, 18],
       iconAnchor: [9, 9],
       popupAnchor: [0, -10],
     });
-    iconCache.set(color, icon);
+    iconCache.set(key, icon);
   }
   return icon;
 }
@@ -50,17 +55,69 @@ const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyrigh
 
 type SchoolType = "alla" | "kommunal" | "fristaende";
 
-/** Independent (non-municipal) preschools are filed under a "Fristående …" area. */
-function isFristaende(s: SchoolEntry): boolean {
-  return /fristående/i.test(s.areaName);
+type Suggestion =
+  | { kind: "school"; label: string; sub: string; pin: Pin }
+  | { kind: "address"; label: string; lat: number; lng: number };
+
+const PIN_ORDER: Record<Pin["kind"], number> = { current: 0, older: 1, none: 2 };
+
+/** " · resultat från 2025" / " · ingen enkät" — empty for this year's results */
+function pinNote(p: Pin, selectedYear: number | null): string {
+  if (p.kind === "older") return ` · resultat från ${p.school.year}`;
+  if (p.kind === "none") return " · inga enkätresultat";
+  return p.school.year === selectedYear ? "" : ` · ${p.school.year}`;
 }
 
-type Suggestion =
-  | { kind: "school"; label: string; sub: string; school: SchoolEntry }
-  | { kind: "address"; label: string; lat: number; lng: number };
+function SchoolPopup({
+  school: s,
+  color,
+  selectedYear,
+  sorted,
+  distanceKm,
+}: {
+  school: SchoolEntry;
+  color: string;
+  selectedYear: number | null;
+  sorted: number[];
+  distanceKm: number | null;
+}) {
+  const older = s.year !== selectedYear;
+  const pct = percentileRank(s.avgNormalized ?? null, sorted);
+  return (
+    <div className="popup">
+      <div className="popup-area">{s.areaName}</div>
+      <div className="popup-name">{s.name}</div>
+      {older && (
+        <div className="popup-older">
+          Inget resultat {selectedYear} – visar {s.year}
+        </div>
+      )}
+      {s.avgMean !== null && (
+        <div className="popup-score">
+          <span className={`popup-dot${older ? " popup-dot--older" : ""}`} style={older ? { borderColor: color } : { background: color }} />
+          <strong>{s.avgMean.toFixed(2)}</strong>
+          <span className="popup-muted">snitt ({(s.scale ?? "1-5").replace("-", "–")})</span>
+          {s.respondents != null && <span className="popup-muted">· {s.respondents} svar</span>}
+        </div>
+      )}
+      {pct !== null && (
+        <div className="popup-muted">
+          Högre snitt än {Math.round(pct * 100)} % av förskolorna {s.year}
+        </div>
+      )}
+      {distanceKm !== null && <div className="popup-muted">{distanceKm.toFixed(1)} km bort</div>}
+      {s.reportId && (
+        <Link to={`/school/${s.reportId}`} className="popup-link">
+          {older ? `Visa resultat ${s.year} →` : "Visa resultat →"}
+        </Link>
+      )}
+    </div>
+  );
+}
 
 export function MapHome() {
   const [index, setIndex] = useState<Index | null>(null);
+  const [registry, setRegistry] = useState<RegistryEntry[]>([]);
   const [searchParams, setSearchParams] = useSearchParams();
   const urlYear = Number(searchParams.get("ar")) || null;
   const [latestYear, setLatestYear] = useState<number | null>(null);
@@ -95,6 +152,7 @@ export function MapHome() {
         if (Number.isFinite(latest)) setLatestYear(latest);
       })
       .catch((err) => setError(err.message));
+    loadRegistry().then(setRegistry).catch(() => setRegistry([]));
   }, []);
 
   const yearSchools = useMemo(() => {
@@ -102,64 +160,69 @@ export function MapHome() {
     return index.schools.filter((s) => s.year === selectedYear);
   }, [index, selectedYear]);
 
-  // Colours rank a school among all of the year's schools, whatever the filter
-  const shownSchools = useMemo(
-    () => (schoolType === "alla" ? yearSchools : yearSchools.filter((s) => isFristaende(s) === (schoolType === "fristaende"))),
-    [yearSchools, schoolType],
+  const matchesType = useCallback(
+    (fristaende: boolean) => schoolType === "alla" || fristaende === (schoolType === "fristaende"),
+    [schoolType],
   );
 
-  const schoolsWithCoords = useMemo(
-    () => shownSchools.filter((s) => s.lat != null && s.lng != null),
-    [shownSchools],
+  const pins = useMemo(
+    () => (index && selectedYear && latestYear ? buildPins(index.schools, registry, selectedYear, latestYear) : []),
+    [index, registry, selectedYear, latestYear],
   );
+  const shownPins = useMemo(() => pins.filter((p) => matchesType(p.fristaende)), [pins, matchesType]);
 
   // Preschools sharing one point (same building, or an approximate geocode) would
   // hide each other: fan them out on a ~25 m circle so every marker is clickable
   const markerPos = useMemo(() => {
-    const groups = new Map<string, SchoolEntry[]>();
-    for (const s of schoolsWithCoords) {
-      const k = `${s.lat!.toFixed(5)},${s.lng!.toFixed(5)}`;
+    const groups = new Map<string, Pin[]>();
+    for (const p of shownPins) {
+      const k = `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
       if (!groups.has(k)) groups.set(k, []);
-      groups.get(k)!.push(s);
+      groups.get(k)!.push(p);
     }
-    const pos = new Map<number, [number, number]>();
+    const pos = new Map<string, [number, number]>();
     for (const list of groups.values()) {
-      list.forEach((s, i) => {
-        if (list.length === 1) return pos.set(s.id, [s.lat!, s.lng!]);
+      list.forEach((p, i) => {
+        if (list.length === 1) return pos.set(p.key, [p.lat, p.lng]);
         const a = (2 * Math.PI * i) / list.length;
         const r = 0.00022; // ≈ 25 m
-        pos.set(s.id, [s.lat! + r * Math.sin(a), s.lng! + (r * Math.cos(a)) / Math.cos((s.lat! * Math.PI) / 180)]);
+        pos.set(p.key, [p.lat + r * Math.sin(a), p.lng + (r * Math.cos(a)) / Math.cos((p.lat * Math.PI) / 180)]);
       });
     }
     return pos;
-  }, [schoolsWithCoords]);
+  }, [shownPins]);
 
-  const sortedScores = useMemo(
-    () =>
-      yearSchools
-        .map((s) => s.avgNormalized)
-        .filter((v): v is number => v != null)
-        .sort((a, b) => a - b),
-    [yearSchools],
+  // Colours rank a school among all schools of the year its result is from, whatever the filter
+  const sortedByYear = useMemo(() => {
+    const m = new Map<number, number[]>();
+    for (const s of index?.schools ?? []) {
+      if (s.avgNormalized == null) continue;
+      if (!m.has(s.year)) m.set(s.year, []);
+      m.get(s.year)!.push(s.avgNormalized);
+    }
+    for (const v of m.values()) v.sort((a, b) => a - b);
+    return m;
+  }, [index]);
+
+  const pinColor = useCallback(
+    (p: Pin) => (p.kind === "none" ? NO_DATA_COLOR : percentileColor(p.school.avgNormalized ?? null, sortedByYear.get(p.school.year) ?? [])),
+    [sortedByYear],
   );
 
   const schoolsWithoutCoords = useMemo(
-    () => shownSchools.filter((s) => s.lat == null || s.lng == null),
-    [shownSchools],
+    () => yearSchools.filter((s) => (s.lat == null || s.lng == null) && matchesType(isFristaende(s))),
+    [yearSchools, matchesType],
   );
 
   const nearbySchools = useMemo(() => {
     if (!userLocation) return [];
-    return schoolsWithCoords
-      .map((s) => ({
-        ...s,
-        distance: haversineKm(userLocation.lat, userLocation.lng, s.lat!, s.lng!),
-      }))
+    return shownPins
+      .map((p) => ({ pin: p, distance: haversineKm(userLocation.lat, userLocation.lng, p.lat, p.lng) }))
       .sort((a, b) => a.distance - b.distance)
       .slice(0, 20);
-  }, [userLocation, schoolsWithCoords]);
+  }, [userLocation, shownPins]);
 
-  const markerRefs = useRef(new Map<number, L.Marker>());
+  const markerRefs = useRef(new Map<string, L.Marker>());
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const [locating, setLocating] = useState(false);
 
@@ -173,12 +236,11 @@ export function MapHome() {
     [],
   );
 
-  const focusSchool = useCallback((s: SchoolEntry) => {
-    if (s.lat == null || s.lng == null) return;
+  const focusPin = useCallback((p: Pin) => {
     setShowSuggestions(false);
-    setFlyTarget([s.lat, s.lng]);
+    setFlyTarget([p.lat, p.lng]);
     // open the popup once the fly animation has (mostly) finished
-    setTimeout(() => markerRefs.current.get(s.id)?.openPopup(), 850);
+    setTimeout(() => markerRefs.current.get(p.key)?.openPopup(), 850);
   }, []);
 
   const locateMe = useCallback(() => {
@@ -199,26 +261,27 @@ export function MapHome() {
     const q = addressInput.trim().toLowerCase();
     const schoolHits: Suggestion[] =
       q.length >= 2
-        ? schoolsWithCoords
-            .map((s) => ({
-              s,
-              alias: s.name.toLowerCase().includes(q) ? null : index?.aliases?.[s.id]?.find((a) => a.toLowerCase().includes(q)),
+        ? shownPins
+            .map((p) => ({
+              p,
+              alias: p.name.toLowerCase().includes(q) || p.kind === "none" ? null : index?.aliases?.[p.school.id]?.find((a) => a.toLowerCase().includes(q)),
             }))
-            .filter(({ s, alias }) => alias || s.name.toLowerCase().includes(q))
+            .filter(({ p, alias }) => alias || p.name.toLowerCase().includes(q))
+            // this year's results first, then older results, then preschools without any
+            .sort((a, b) => PIN_ORDER[a.p.kind] - PIN_ORDER[b.p.kind])
             .slice(0, 5)
-            .map(({ s, alias }) => ({
-              kind: "school",
-              label: s.name,
-              sub: alias ? `Tidigare ”${alias}” · ${s.areaName}` : s.areaName,
-              school: s,
-            }))
+            .map(({ p, alias }) => {
+              const where = p.kind === "none" ? p.reg.address : p.school.areaName;
+              const sub = alias ? `Tidigare ”${alias}” · ${where}` : where;
+              return { kind: "school", label: p.name, sub: `${sub}${pinNote(p, selectedYear)}`, pin: p };
+            })
         : [];
     const addressHits: Suggestion[] = addressResults.map((r) => ({ kind: "address", label: r.displayName, lat: r.lat, lng: r.lng }));
     return [...schoolHits, ...addressHits];
-  }, [addressInput, schoolsWithCoords, addressResults, index]);
+  }, [addressInput, shownPins, addressResults, index, selectedYear]);
 
   const choose = (sg: Suggestion) => {
-    if (sg.kind === "school") focusSchool(sg.school);
+    if (sg.kind === "school") focusPin(sg.pin);
     else handleAddressSelect(sg.lat, sg.lng);
   };
 
@@ -340,7 +403,9 @@ export function MapHome() {
           </span>
           <span>Högre</span>
           <span className="legend-sep" />
-          <span className="legend-nodata" style={{ background: NO_DATA_COLOR }} />
+          <span className="legend-older" title={`Inget resultat ${selectedYear ?? ""} – färgen visar senaste resultatet (högst ${OLDER_RESULT_YEARS} år gammalt)`} />
+          <span>Äldre resultat</span>
+          <span className="legend-nodata" style={{ background: NO_DATA_COLOR }} title="Inga publicerade enkätresultat" />
           <span>Ingen data</span>
         </div>
       </div>
@@ -350,49 +415,52 @@ export function MapHome() {
         <TileLayer attribution={TILE_ATTRIBUTION} url={TILE_URL} maxZoom={19} />
         <MapController center={flyTarget} />
 
-        {schoolsWithCoords.map((s) => {
-          const pct = percentileRank(s.avgNormalized ?? null, sortedScores);
-          const color = percentileColor(s.avgNormalized ?? null, sortedScores);
+        {shownPins.map((p) => {
+          const color = pinColor(p);
           return (
             <Marker
-              key={s.id}
-              position={markerPos.get(s.id) ?? [s.lat!, s.lng!]}
-              icon={schoolIcon(color)}
-              title={s.name}
-              alt={s.name}
+              key={p.key}
+              position={markerPos.get(p.key) ?? [p.lat, p.lng]}
+              icon={schoolIcon(color, p.kind)}
+              title={p.name}
+              alt={p.name}
+              zIndexOffset={p.kind === "current" ? 200 : p.kind === "older" ? 100 : 0}
               ref={(m) => {
-                if (m) markerRefs.current.set(s.id, m);
-                else markerRefs.current.delete(s.id);
+                if (m) markerRefs.current.set(p.key, m);
+                else markerRefs.current.delete(p.key);
               }}
             >
-              <Popup>
-                <div className="popup">
-                  <div className="popup-area">{s.areaName}</div>
-                  <div className="popup-name">{s.name}</div>
-                  {s.avgMean !== null && (
+              <Popup autoPanPaddingTopLeft={[16, 150]}>
+                {p.kind === "none" ? (
+                  <div className="popup">
+                    <div className="popup-area">{p.fristaende ? "Fristående förskola" : "Kommunal förskola"}</div>
+                    <div className="popup-name">{p.name}</div>
+                    {p.reg.address && <div className="popup-muted">{p.reg.address}</div>}
                     <div className="popup-score">
                       <span className="popup-dot" style={{ background: color }} />
-                      <strong>{s.avgMean.toFixed(2)}</strong>
-                      <span className="popup-muted">snitt ({(s.scale ?? "1-5").replace("-", "–")})</span>
-                      {s.respondents != null && <span className="popup-muted">· {s.respondents} svar</span>}
+                      <span>Inga publicerade enkätresultat</span>
                     </div>
-                  )}
-                  {pct !== null && (
-                    <div className="popup-muted">
-                      Högre snitt än {Math.round(pct * 100)} % av förskolorna {selectedYear}
-                    </div>
-                  )}
-                  {userLocation && (
-                    <div className="popup-muted">
-                      {haversineKm(userLocation.lat, userLocation.lng, s.lat!, s.lng!).toFixed(1)} km bort
-                    </div>
-                  )}
-                  {s.reportId && (
-                    <Link to={`/school/${s.reportId}`} className="popup-link">
-                      Visa resultat →
-                    </Link>
-                  )}
-                </div>
+                    {userLocation && (
+                      <div className="popup-muted">
+                        {haversineKm(userLocation.lat, userLocation.lng, p.lat, p.lng).toFixed(1)} km bort
+                      </div>
+                    )}
+                    {p.lastSchool?.reportId && (
+                      <Link to={`/school/${p.lastSchool.reportId}`} className="popup-link">
+                        Senaste resultat ({p.lastSchool.year}) →
+                      </Link>
+                    )}
+                    <div className="popup-source">Från SCB:s förskoleregister</div>
+                  </div>
+                ) : (
+                  <SchoolPopup
+                    school={p.school}
+                    color={color}
+                    selectedYear={selectedYear}
+                    sorted={sortedByYear.get(p.school.year) ?? []}
+                    distanceKm={userLocation ? haversineKm(userLocation.lat, userLocation.lng, p.lat, p.lng) : null}
+                  />
+                )}
               </Popup>
             </Marker>
           );
@@ -417,18 +485,22 @@ export function MapHome() {
             </button>
           </div>
           <ol className="nearby-list">
-            {nearbySchools.map((s) => (
-              <li key={s.id}>
-                <button type="button" onClick={() => focusSchool(s)}>
-                  <span className="popup-dot" style={{ background: percentileColor(s.avgNormalized ?? null, sortedScores) }} />
+            {nearbySchools.map(({ pin: p, distance }) => (
+              <li key={p.key}>
+                <button type="button" onClick={() => focusPin(p)}>
+                  <span
+                    className={`popup-dot popup-dot--${p.kind}`}
+                    style={p.kind === "older" ? { borderColor: pinColor(p) } : { background: pinColor(p) }}
+                  />
                   <span className="nearby-main">
-                    <span className="nearby-name">{s.name}</span>
+                    <span className="nearby-name">{p.name}</span>
                     <span className="nearby-sub">
-                      {s.areaName}
-                      {s.avgMean !== null && ` · snitt ${s.avgMean.toFixed(2)}`}
+                      {p.kind === "none" ? p.reg.address : p.school.areaName}
+                      {p.kind !== "none" && p.school.avgMean !== null && ` · snitt ${p.school.avgMean.toFixed(2)}`}
+                      {pinNote(p, selectedYear)}
                     </span>
                   </span>
-                  <span className="nearby-dist">{s.distance.toFixed(1)} km</span>
+                  <span className="nearby-dist">{distance.toFixed(1)} km</span>
                 </button>
               </li>
             ))}

@@ -160,6 +160,8 @@ cd frontend && npm run dev
 
 Static React app that reads the exported JSON files. Uses HashRouter for GitHub Pages. No backend needed — all data is pre-exported.
 
+Map pins (`frontend/src/utils/pins.ts`): filled = result for the selected year; ring = no result that year, coloured by the school's latest result from the previous 3 years; gray = preschool in SCB's register (`registry.json`, written by `npm run export` from `data/forskolor_2025.gpkg`) with no survey pin within 150 m, shown in the latest year only.
+
 ## Running
 
 ```bash
