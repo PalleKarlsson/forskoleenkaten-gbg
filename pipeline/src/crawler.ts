@@ -426,6 +426,62 @@ async function discoverAreaPdfs(
   return schoolMap;
 }
 
+/**
+ * Insert PDFs found directly on an area page, grouped into schools by link
+ * text. Skips summaries (the area's own report, "(total)", nameless files) and
+ * schools in skipSchools (already crawled from their own folder).
+ */
+async function insertAreaLevelPdfs(
+  links: Array<{ name: string; href: string }>,
+  areaName: string,
+  areaId: number,
+  year: number,
+  reportCategory: string | null,
+  skipSchools: Set<string> = new Set(),
+): Promise<void> {
+  try {
+    const schoolMap = new Map<string, Array<{ url: string; reportType: string; unitName: string | null }>>();
+
+    for (const l of links) {
+      const pdfPath = l.href.replace(/\\/g, "/");
+      if (pdfPath.includes("2__RAPPORTER") || pdfPath.includes("2__rapporter")) continue;
+
+      const parsed = parseSchoolFromLinkText(l.name.trim());
+      if (!parsed) continue;
+      const { schoolName, unitName } = parsed;
+      const key = schoolName.toLowerCase();
+      if (key === areaName.toLowerCase() || skipSchools.has(key)) continue;
+
+      if (!schoolMap.has(schoolName)) schoolMap.set(schoolName, []);
+      schoolMap.get(schoolName)!.push({
+        url: normalizePdfUrl(pdfPath),
+        reportType: unitName ? "unit" : "school",
+        unitName,
+      });
+    }
+
+    let schoolCount = 0;
+    let pdfCount = 0;
+    for (const [schoolName, pdfs] of schoolMap) {
+      if (!isPhysicalSchool(schoolName)) continue;
+      const schoolId = await findOrCreateSchool(schoolName, computeCleanName(schoolName), areaId);
+      schoolCount++;
+      for (const pdf of pdfs) {
+        await query(
+          `INSERT INTO pdf_reports (school_id, year, report_type, unit_name, pdf_url, area_id, report_category)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           ON CONFLICT (pdf_url) DO NOTHING`,
+          [schoolId, year, pdf.reportType, pdf.unitName, pdf.url, areaId, reportCategory],
+        );
+        pdfCount++;
+      }
+    }
+    if (schoolCount > 0) console.log(`      Area-level PDFs: ${schoolCount} schools, ${pdfCount} PDFs`);
+  } catch (err) {
+    console.error(`    ERROR discovering area PDFs for ${areaName}: ${err}`);
+  }
+}
+
 async function crawlYear(year: number, force: boolean) {
   // Check if already crawled
   const existing = await query(
@@ -541,51 +597,18 @@ async function crawlYear(year: number, force: boolean) {
           console.error(`      ERROR crawling ${school.name}: ${err}`);
         }
       }
+
+      // Some years mix the two layouts: in 2024 a school without units could
+      // sit as a loose PDF next to the school folders (e.g. "Centrum 1/Danska
+      // Vägen 61 förskola.pdf"). Pick those up too.
+      if (areaPdfLinks.length > 0) {
+        const folderNames = new Set(schoolLinks.map((s) => s.name.toLowerCase()));
+        await insertAreaLevelPdfs(areaPdfLinks, area.name, areaId, year, reportCategory, folderNames);
+      }
     } else {
       // Flat hierarchy: PDFs directly at area level
       console.log(`    ${area.name}: flat hierarchy (${areaPdfLinks.length} PDFs at area level)`);
-      try {
-        // Parse PDFs from the already-fetched HTML
-        const schoolMap = new Map<string, Array<{ name: string; url: string; reportType: string; unitName: string | null }>>();
-
-        for (const l of areaPdfLinks) {
-          const pdfPath = l.href.replace(/\\/g, "/");
-          const pdfUrl = normalizePdfUrl(pdfPath);
-
-          if (pdfPath.includes("2__RAPPORTER") || pdfPath.includes("2__rapporter")) continue;
-
-          const parsed = parseSchoolFromLinkText(l.name.trim());
-          if (!parsed) continue;
-
-          const { schoolName, unitName } = parsed;
-          const reportType = unitName ? "unit" : "school";
-
-          if (!schoolMap.has(schoolName)) {
-            schoolMap.set(schoolName, []);
-          }
-          schoolMap.get(schoolName)!.push({ name: l.name, url: pdfUrl, reportType, unitName });
-        }
-
-        let pdfCount = 0;
-        for (const [schoolName, pdfs] of schoolMap) {
-          if (!isPhysicalSchool(schoolName)) continue;
-          const cleanName = computeCleanName(schoolName);
-          const schoolId = await findOrCreateSchool(schoolName, cleanName, areaId);
-
-          for (const pdf of pdfs) {
-            await query(
-              `INSERT INTO pdf_reports (school_id, year, report_type, unit_name, pdf_url, area_id, report_category)
-               VALUES ($1, $2, $3, $4, $5, $6, $7)
-               ON CONFLICT (pdf_url) DO NOTHING`,
-              [schoolId, year, pdf.reportType, pdf.unitName, pdf.url, areaId, reportCategory],
-            );
-            pdfCount++;
-          }
-        }
-        console.log(`      Found ${schoolMap.size} schools, ${pdfCount} PDFs`);
-      } catch (err) {
-        console.error(`    ERROR discovering area PDFs for ${area.name}: ${err}`);
-      }
+      await insertAreaLevelPdfs(areaPdfLinks, area.name, areaId, year, reportCategory);
     }
   }
 
