@@ -146,7 +146,7 @@ async function exportIndex() {
                            AND f.report_category = 'foralder' AND f.report_type <> 'total'))
        AND pr.parsed_at IS NOT NULL
        AND EXISTS (SELECT 1 FROM question_means qm WHERE qm.pdf_report_id = pr.id)
-     ORDER BY pr.school_id, pr.year, pr.unit_name`,
+     ORDER BY pr.school_id, pr.year, pr.unit_name, pr.id`,
   );
 
   // Map crawler units by school_id-year

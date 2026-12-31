@@ -17,7 +17,7 @@ import {
   UNIT_AREA_NAMES_LPFO,
 } from "./charts.js";
 import { parseXlsFile } from "./xls.js";
-import { extractResponseBars, extractGenderBars, extractDemographics, loadPdfGeometry, mergeDistributions, sameQuestion } from "./bars.js";
+import { extractResponseBars, extractGenderBars, extractDemographics, loadPdfGeometry, mergeDistributions, mergeGenderSplits } from "./bars.js";
 import { findOrCreateSchool } from "../school-helpers.js";
 
 async function getOrCreateQuestionArea(
@@ -189,16 +189,9 @@ async function parseSinglePdf(reportId: number, pdfPath: string) {
       endPage: textData.pageCount,
     });
   }
-  // Bar geometry (verified against printed labels) wins; text rows fill gaps.
   const knownQuestions = tableData.means.map((m) => m.questionText);
-  const geoGender = extractGenderBars(geometry);
-  const merged = new Map<string, { questionText: string; pctTotal: number | null; pctFlicka: number | null; pctPojke: number | null }>();
-  for (const gs of genderSplits) merged.set(gs.questionText, gs);
-  for (const g of geoGender) {
-    const q = knownQuestions.find((k) => sameQuestion(k, g.questionText));
-    if (q) merged.set(q, { questionText: q, pctTotal: g.total, pctFlicka: g.flicka, pctPojke: g.pojke });
-  }
-  for (const gs of merged.values()) {
+  const merged = mergeGenderSplits(genderSplits, extractGenderBars(geometry), knownQuestions, distributions);
+  for (const gs of merged) {
     const qResult = await query(
       "SELECT id FROM questions WHERE text = $1",
       [gs.questionText],

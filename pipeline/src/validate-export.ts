@@ -16,7 +16,9 @@
  *  G geography     coordinates inside Göteborg, far-from-area outliers, shared coords
  *  H names         suspicious school / unit / question texts
  *  I coverage      schools per year, gaps, reports without means
- *  J pdf sample    exported numbers found on the question's line in pdftotext output
+ *  L gender       one split per question; total = the positive share of the distribution
+ *  J pdf sample    exported means found on one pdftotext line (2015+); respondents
+ *                  and response rate as stated in the report
  */
 import "dotenv/config";
 import { readFileSync, existsSync, writeFileSync, readdirSync } from "node:fs";
@@ -211,11 +213,28 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
   let checked = 0, bad = 0;
   const diffs: number[] = [];
   const dBad: Record<string, number> = {};
+  // Match by question, tolerating a truncated wording: a distribution filed
+  // under a different wording than its mean must still be checked (and counted)
+  const nq = (s: string) => s.toLowerCase().replace(/[^a-zåäöé0-9]/g, "");
+  const sameQ = (a: string, b: string) => { const x = nq(a), y = nq(b); return x === y || (Math.min(x.length, y.length) >= 25 && (x.startsWith(y) || y.startsWith(x))); };
+  let unmatched = 0, duplicated = 0;
   for (const d of reports) {
     if (d.year < 2019 || scaleOf(d).max !== 5) continue;
     const means = new Map(d.means.map((m) => [m.question, m.school]));
+    const seen = new Set<string>();
     for (const r of d.responses) {
-      const mean = means.get(r.question);
+      const exactKey = means.has(r.question) ? r.question : d.means.find((m) => sameQ(m.question, r.question))?.question;
+      if (exactKey === undefined) {
+        unmatched++;
+        if (unmatched <= 20) add({ check: "D", sev: "warn", msg: `distribution without a mean question in the report: "${r.question.slice(0, 60)}"`, year: d.year, reportId: d.id, school: d.schoolName });
+        continue;
+      }
+      if (seen.has(exactKey)) {
+        duplicated++;
+        if (duplicated <= 20) add({ check: "D", sev: "error", msg: `second distribution for one question: "${r.question.slice(0, 60)}"`, year: d.year, reportId: d.id, school: d.schoolName });
+      }
+      seen.add(exactKey);
+      const mean = means.get(exactKey);
       if (mean == null) continue;
       const w = [r.stronglyDisagree, r.disagree, r.neither, r.agree, r.stronglyAgree].map((v) => v ?? 0);
       const tot = w.reduce((a, b) => a + b, 0);
@@ -233,10 +252,42 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
   }
   diffs.sort((a, b) => a - b);
   stats["D.checked"] = checked;
+  stats["D.noMeanQuestion"] = unmatched;
+  stats["D.duplicateQuestion"] = duplicated;
   stats["D.diff>0.2"] = bad;
   stats["D.byYear"] = JSON.stringify(dBad);
   stats["D.medianDiff"] = diffs.length ? diffs[Math.floor(diffs.length / 2)].toFixed(3) : "-";
   stats["D.p95Diff"] = diffs.length ? diffs[Math.floor(diffs.length * 0.95)].toFixed(3) : "-";
+}
+
+// ── L. Gender splits: one row per question; the total is the question's positive share ──
+{
+  const nq = (s: string) => s.toLowerCase().replace(/[^a-zåäöé0-9]/g, "");
+  let checked = 0, totalOff = 0, dup = 0;
+  for (const d of reports) {
+    if (d.year < 2019) continue;
+    const seen = new Set<string>();
+    const resp = new Map(d.responses.map((r) => [nq(r.question), r]));
+    for (const g of d.genderSplit) {
+      const k = nq(g.question);
+      if ([...seen].some((x) => x === k || (Math.min(x.length, k.length) >= 25 && (x.startsWith(k) || k.startsWith(x))))) {
+        dup++;
+        if (dup <= 20) add({ check: "L", sev: "error", msg: `second gender split for one question: "${g.question.slice(0, 60)}"`, year: d.year, reportId: d.id, school: d.schoolName });
+      }
+      seen.add(k);
+      const r = resp.get(k);
+      if (g.total == null || !r) continue;
+      checked++;
+      const pos = (r.stronglyAgree ?? 0) + (r.agree ?? 0);
+      if (Math.abs(pos - g.total) > 1.01) {
+        totalOff++;
+        if (totalOff <= 20) add({ check: "L", sev: "warn", msg: `gender total ${g.total} vs positive share ${pos.toFixed(1)}: "${g.question.slice(0, 60)}"`, year: d.year, reportId: d.id, school: d.schoolName });
+      }
+    }
+  }
+  stats["L.totalsChecked"] = checked;
+  stats["L.totalNotPositiveShare"] = totalOff;
+  stats["L.duplicateQuestion"] = dup;
 }
 
 // ── E. History vs the school's own earlier report ──
@@ -421,49 +472,88 @@ const reports: Detail[] = [...reportIds].map((id) => detail(id)).filter((d): d i
   stats["K.byYear"] = JSON.stringify(byYear);
 }
 
-// ── J. PDF spot check (independent of the parser: raw pdftotext lines) ──
-// For 2019+ 5-point reports: every exported row's GR, Göteborg, district and own
-// value must appear, in that order, as consecutive-ish numbers on one PDF line.
+// ── J. PDF spot check (independent of the parser: raw pdftotext text) ──
+// Means: every exported row's GR, Göteborg, district and own value must appear on
+// one PDF line — in column order for 2020+ 5-point reports, in any order before.
+// Metadata: respondents and response rate must be stated in the report's text.
 async function pdfSpotCheck(n: number) {
   const { query } = await import("./db.js");
   const pool = (await import("./db.js")).default;
-  const candidates = reports.filter((d) => d.year >= 2020 && scaleOf(d).max === 5 && d.means.length > 0);
+  const candidates = reports.filter((d) => d.year >= 2015 && (d.means.length > 0 || d.metadata?.respondents != null));
   const sample = candidates.sort(() => Math.random() - 0.5).slice(0, n);
   const paths = await query(`SELECT id, local_path FROM pdf_reports WHERE id = ANY($1)`, [sample.map((d) => d.id)]);
   const pathOf = new Map<number, string>(paths.rows.map((r) => [r.id as number, r.local_path as string]));
-  let rows = 0, found = 0, reportsOk = 0;
+  let rows = 0, found = 0, reportsOk = 0, checkedReports = 0;
+  let respChecked = 0, respOk = 0, rateChecked = 0, rateOk = 0;
+  const pdftotext = (args: string[]) => execFileSync("pdftotext", args, { encoding: "utf8", maxBuffer: 64 << 20 });
+  const variants = (v: number) => [v.toFixed(2), v.toFixed(1), String(v)];
   for (const d of sample) {
     const p = pathOf.get(d.id);
     if (!p || !existsSync(p) || !p.endsWith(".pdf")) continue;
-    let text: string;
-    try { text = execFileSync("pdftotext", ["-layout", p, "-"], { encoding: "utf8", maxBuffer: 64 << 20 }); } catch { continue; }
-    const numLines = text.split("\n").map((l) => (l.match(/\d[.,]\d{2}\b/g) ?? []).map((x) => x.replace(",", ".")));
+    let text: string, raw: string;
+    try { text = pdftotext(["-layout", p, "-"]); raw = pdftotext([p, "-"]); } catch { continue; }
+    checkedReports++;
+    const who = d.schoolName + (d.unitName ? ` / ${d.unitName}` : "");
+    const ordered = d.year >= 2020 && scaleOf(d).max === 5;
+    const numLines = text.split("\n").map((l) => (l.match(ordered ? /\d[.,]\d{2}\b/g : /\d[.,]\d{1,2}\b/g) ?? []).map((x) => x.replace(",", ".")));
     let rFound = 0, rRows = 0;
     const misses: string[] = [];
     for (const m of d.means) {
-      if (isNki(m.question) || m.school == null || m.gr == null || m.goteborg == null) continue;
+      if (isNki(m.question) || m.school == null || (ordered && (m.gr == null || m.goteborg == null))) continue;
       rRows++;
-      const want = [m.gr, m.goteborg, m.district, m.school].filter((v): v is number => v != null).map((v) => v.toFixed(2));
-      // 2024+: GR Göteborg district own … ; 2020–2023: own [history] district Göteborg GR
-      const inOrder = (nums: string[], seq: string[]) => {
-        let i = 0;
-        for (const x of nums) if (x === seq[i]) { i++; if (i === seq.length) return true; }
-        return false;
-      };
-      const rev = [...want].reverse();
-      const ok = numLines.some((nums) => inOrder(nums, want) || inOrder(nums, rev));
-      if (ok) rFound++; else if (misses.length < 2) misses.push(`"${m.question.slice(0, 40)}" ${want.join(" ")}`);
+      const vals = [m.gr, m.goteborg, m.district, m.school].filter((v): v is number => v != null);
+      let ok: boolean;
+      if (ordered) {
+        // 2024+: GR Göteborg district own … ; 2020–2023: own [history] district Göteborg GR
+        const want = vals.map((v) => v.toFixed(2));
+        const inOrder = (nums: string[], seq: string[]) => {
+          let i = 0;
+          for (const x of nums) if (x === seq[i]) { i++; if (i === seq.length) return true; }
+          return false;
+        };
+        const rev = [...want].reverse();
+        ok = numLines.some((nums) => inOrder(nums, want) || inOrder(nums, rev));
+      } else {
+        ok = numLines.some((nums) => vals.every((v) => variants(v).some((x) => nums.includes(x))));
+      }
+      if (ok) rFound++; else if (misses.length < 2) misses.push(`"${m.question.slice(0, 40)}" ${vals.join(" ")}`);
     }
     rows += rRows; found += rFound;
     if (rFound === rRows) reportsOk++;
-    else add({ check: "J", sev: rFound / Math.max(rRows, 1) < 0.8 ? "error" : "warn", msg: `${rRows - rFound}/${rRows} rows not found in PDF text, e.g. ${misses.join("; ")}`, year: d.year, reportId: d.id, school: d.schoolName + (d.unitName ? ` / ${d.unitName}` : "") });
+    else add({ check: "J", sev: rFound / Math.max(rRows, 1) < 0.8 ? "error" : "warn", msg: `${rRows - rFound}/${rRows} rows not found in PDF text, e.g. ${misses.join("; ")}`, year: d.year, reportId: d.id, school: who });
+
+    // Respondents / response rate as the report states them (two-column pages keep
+    // the sentence together only in reading order, hence both texts)
+    const flat = (text + " " + raw).replace(/\s+/g, " ");
+    const md = d.metadata;
+    if (md?.respondents != null) {
+      const k = md.respondents;
+      const said = new RegExp(`(n ?= ?${k}\\b|svar från ${k} vårdnadshavare|\\b${k} vårdnadshavare av)`, "i").test(flat);
+      const blank = /svar från vårdnadshavare av möjliga/i.test(flat);
+      if (!blank) {
+        respChecked++;
+        if (said) respOk++;
+        else add({ check: "J", sev: "error", msg: `respondents ${k} not stated in the PDF`, year: d.year, reportId: d.id, school: who });
+      }
+    }
+    if (md?.responseRate != null) {
+      const stated = [...flat.matchAll(/(svarsfrekvens(?:en)?(?: om)?|svarsandel|alltså)\s*(\d+(?:[.,]\d+)?)\s?%/gi)].map((m) => parseFloat(m[2].replace(",", ".")));
+      if (stated.length) {
+        rateChecked++;
+        if (stated.some((r) => Math.abs(r - md.responseRate!) <= 0.51)) rateOk++;
+        else add({ check: "J", sev: "error", msg: `response rate ${md.responseRate}% but the PDF says ${stated.slice(0, 3).join(", ")}%`, year: d.year, reportId: d.id, school: who });
+      }
+    }
   }
-  stats["J.reportsSampled"] = sample.length;
+  stats["J.reportsSampled"] = checkedReports;
   stats["J.reportsAllRowsFound"] = reportsOk;
   stats["J.rowsChecked"] = rows;
   stats["J.rowsFound"] = `${found} (${((100 * found) / Math.max(rows, 1)).toFixed(1)}%)`;
+  stats["J.respondentsOk"] = `${respOk}/${respChecked}`;
+  stats["J.responseRateOk"] = `${rateOk}/${rateChecked}`;
   await pool.end();
 }
+
 if (PDF_SAMPLE > 0) await pdfSpotCheck(PDF_SAMPLE);
 
 // ── Output ──

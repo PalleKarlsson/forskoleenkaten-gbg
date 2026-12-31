@@ -8,7 +8,8 @@
 import "dotenv/config";
 import { query } from "./db.js";
 import pool from "./db.js";
-import { extractResponseBars, extractGenderBars, extractDemographics, loadPdfGeometry, sameQuestion } from "./parser/bars.js";
+import { extractResponseBars, extractGenderBars, extractDemographics, loadPdfGeometry, mergeGenderSplits, sameQuestion } from "./parser/bars.js";
+import type { DistributionRow } from "./parser/bars.js";
 
 async function main() {
   const year = process.argv.slice(2).find((a) => /^\d{4}$/.test(a));
@@ -48,15 +49,19 @@ async function main() {
     }
     if (bars.length === 0) noBars++;
 
-    // Gender splits
-    for (const g of extractGenderBars(pages)) {
-      const q = questions.find((x) => sameQuestion(x.text, g.questionText));
-      if (!q) continue;
+    // Gender splits (same rules as the parser)
+    const { rows: dists } = await query(
+      `SELECT q.text AS "questionText", pct_strongly_agree AS "pctStronglyAgree", pct_agree AS "pctAgree"
+       FROM question_responses x JOIN questions q ON q.id = x.question_id WHERE x.pdf_report_id = $1`,
+      [r.id],
+    );
+    for (const g of mergeGenderSplits([], extractGenderBars(pages), questions.map((x) => x.text as string), dists as DistributionRow[])) {
+      const q = questions.find((x) => x.text === g.questionText)!;
       await query(
         `INSERT INTO gender_split (pdf_report_id, question_id, pct_total, pct_flicka, pct_pojke)
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (pdf_report_id, question_id) DO UPDATE SET pct_total = $3, pct_flicka = $4, pct_pojke = $5`,
-        [r.id, q.id, g.total, g.flicka, g.pojke],
+        [r.id, q.id, g.pctTotal, g.pctFlicka, g.pctPojke],
       );
       genderRows++;
     }

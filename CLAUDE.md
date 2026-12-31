@@ -138,6 +138,8 @@ Regenerates all JSON files in `frontend/public/data/`. Run this after any databa
 ## Parser notes
 
 - 2019+ answer distributions, gender splits and "Bakgrundsfrågor" are read from the chart **geometry** (`parser/bars.ts`: `pdftocairo -svg` rectangles + `pdftotext -bbox` labels). A row is only used when every printed label agrees with the bar widths. Requires poppler (`pdftocairo`, `pdftotext`).
+- Distributions and gender splits are filed under the report's own (means-table) wording of each question, one row per question (`mergeDistributions` / `mergeGenderSplits` in `bars.ts`); charts often print the question in full, and without this a report got a second, differently worded row. From 2019 gender splits come from bar geometry only (the gender chart axis may start above 0%, e.g. Helhetsomdöme 82–100%); the text parser merges neighbouring questions and copies the total into girls/boys where the city suppressed them ("för få svarande per kön").
+- Where 2020 bars are drawn imprecisely and disagree with their labels, `exactShares` recovers the exact shares from the respondent count implied by the widths.
 - Unit (avdelning) reports show the parent school's column next to the unit's own; the parser must take the unit's column (layouts differ per year — see `tables.ts`).
 - 2016–2018 (7-point) distributions are not published (text parsing double-counts); means are.
 - `report_category` ('barn' = children's survey, 'foralder' = parents') only exists for 2007–2009; later folders named "BARN__FÖRSKOLA" hold the parents' survey, so it is NULL there. The export prefers the parents' report for a school entry.

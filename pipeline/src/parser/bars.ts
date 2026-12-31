@@ -160,6 +160,33 @@ export function sameQuestion(a: string, b: string): boolean {
   return n >= 25 && (x.startsWith(y) || y.startsWith(x));
 }
 
+/**
+ * Every answer is a whole respondent, so a row's true shares are k/n of some
+ * answer count n. Find the smallest n whose shares round to every printed
+ * label and stay within 1.5 points of the drawn widths; null if none fits.
+ */
+export function exactShares(
+  measured: Record<Category, number>,
+  printed: Map<Category, number>,
+): Record<Category, number> | null {
+  const cats = CATEGORIES.filter((c) => measured[c] > 0);
+  for (let n = 2; n <= 300; n++) {
+    const k = cats.map((c) => Math.round((measured[c] * n) / 100));
+    if (k.some((x) => x < 1) || k.reduce((a, b) => a + b, 0) !== n) continue;
+    const share = k.map((x) => (100 * x) / n);
+    const fits = cats.every((c, i) => {
+      if (Math.abs(share[i] - measured[c]) > 1.5) return false;
+      const lab = printed.get(c);
+      return lab === undefined || lab === Math.floor(share[i] + 1e-9) || lab === Math.ceil(share[i] - 1e-9);
+    });
+    if (!fits) continue;
+    const out = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
+    cats.forEach((c, i) => (out[c] = Math.round(share[i] * 10) / 10));
+    return out;
+  }
+  return null;
+}
+
 export function barsOnPage(pageSvg: string, pageHtml: string): BarRow[] {
   const rects = parseRects(pageSvg);
   const words = parseWords(pageHtml);
@@ -209,13 +236,25 @@ export function barsOnPage(pageSvg: string, pageHtml: string): BarRow[] {
     // Printed labels on this row must agree with the geometry
     const labels = words.filter((w) => /^\d{1,3}%$/.test(w.text) && Math.abs(w.cy - row.cy) < 4 && w.x0 >= x0 - 2 && w.x1 <= x1 + 2);
     let checked = 0;
+    let worst = 0;
+    const printed = new Map<Category, number>();
     for (const l of labels) {
       const cx = (l.x0 + l.x1) / 2;
       const seg = row.segs.find((s) => cx >= s.x - 0.5 && cx <= s.x + s.w + 0.5);
       if (!seg) return;
       const v = parseInt(l.text, 10);
-      if (Math.abs(pcts[legend.get(seg.color)!] - v) > 1) return; // disagreement → don't trust this row
+      const cat = legend.get(seg.color)!;
+      const dev = Math.abs(pcts[cat] - v);
+      if (dev > 1) return; // disagreement → don't trust this row
+      worst = Math.max(worst, dev);
+      printed.set(cat, v);
       checked++;
+    }
+    // Precise bars agree with their (rounded) labels to within ~0.55. Some years
+    // (2020) draw bars up to a point off; there, recover the exact shares.
+    if (worst > 0.6) {
+      const exact = exactShares(pcts, printed);
+      if (exact) Object.assign(pcts, exact);
     }
 
     // Question text: words left of the bar, vertically within half a row
@@ -282,7 +321,50 @@ function seriesLegend(rects: Rect[], words: Word[]): Map<string, Series> | null 
   }
   const series = new Set(map.values());
   // 2024+: Totalt/Flicka/Pojke (2026: Flicka/Pojke); 2020–2023: Total only
-  return (series.has("flicka") && series.has("pojke")) || series.has("total") ? map : null;
+  if ((series.has("flicka") && series.has("pojke")) || series.has("total")) return map;
+  // Some 2020 reports draw no legend markers: fall back to the chart palette (as
+  // the other reports' legends define it) when the page names the series
+  const named = (s: string) => words.some((w) => w.text.toLowerCase().startsWith(s));
+  if (map.size > 0 || !named("flick") || !named("pojk")) return null;
+  for (const r of rects) {
+    const s = paletteSeries(r.color);
+    if (s) map.set(r.color, s);
+  }
+  return map.size > 0 ? map : null;
+}
+
+const GENDER_PALETTE: Array<[number[], Series]> = [
+  [[0, 60, 56], "total"],
+  [[92, 82, 54], "flicka"],
+  [[96, 64, 52], "pojke"],
+];
+
+function paletteSeries(color: string): Series | null {
+  const c = color.split("/").map(Number);
+  if (c.length !== 3 || c.some(Number.isNaN)) return null;
+  const hit = GENDER_PALETTE.find(([p]) => p.every((v, i) => Math.abs(v - c[i]) <= 2));
+  return hit ? hit[1] : null;
+}
+
+function findAxis(words: Word[]): { x0: number; v0: number; scale: number; cy: number } | null {
+  const ticks = words
+    .filter((w) => /^\d{1,3}%$/.test(w.text))
+    .map((w) => ({ x: (w.x0 + w.x1) / 2, cy: w.cy, v: parseInt(w.text, 10) }));
+  const lines: (typeof ticks)[] = [];
+  for (const t of [...ticks].sort((a, b) => a.cy - b.cy)) {
+    const l = lines.find((l) => Math.abs(l[0].cy - t.cy) < 2);
+    if (l) l.push(t); else lines.push([t]);
+  }
+  for (const l of lines) {
+    l.sort((a, b) => a.x - b.x);
+    if (l.length < 3 || l[l.length - 1].v !== 100) continue;
+    const step = l[1].v - l[0].v;
+    if (step <= 0 || l.some((t, i) => t.v !== l[0].v + i * step)) continue;
+    const scale = (l[l.length - 1].x - l[0].x) / (100 - l[0].v);
+    if (l.some((t) => Math.abs(l[0].x + (t.v - l[0].v) * scale - t.x) > 2)) continue;
+    return { x0: l[0].x, v0: l[0].v, scale, cy: l[0].cy };
+  }
+  return null;
 }
 
 function genderOnPage(pageSvg: string, pageHtml: string): GenderBarRow[] {
@@ -290,17 +372,12 @@ function genderOnPage(pageSvg: string, pageHtml: string): GenderBarRow[] {
   const words = parseWords(pageHtml);
   const legend = seriesLegend(rects, words);
   if (!legend) return [];
-  // Axis: "0%" … "100%" tick labels on one line
-  const ticks = words.filter((w) => /^\d{1,3}%$/.test(w.text));
-  const zero = ticks.filter((w) => w.text === "0%");
-  const hundred = ticks.filter((w) => w.text === "100%");
-  let axis: { x0: number; x100: number; cy: number } | null = null;
-  for (const z of zero) {
-    const h = hundred.find((w) => Math.abs(w.cy - z.cy) < 2 && w.x0 > z.x1);
-    if (h) { axis = { x0: (z.x0 + z.x1) / 2, x100: (h.x0 + h.x1) / 2, cy: z.cy }; break; }
-  }
+  // Axis: a line of evenly spaced, increasing "N%" tick labels. Usually 0%–100%,
+  // but the Helhetsomdöme chart's axis can start higher (e.g. 82%–100%); bars
+  // start at the first tick.
+  const axis = findAxis(words);
   if (!axis) return [];
-  const scale = (axis.x100 - axis.x0) / 100;
+  const scale = axis.scale;
   const bars = rects
     .filter((r) => legend.has(r.color) && r.h >= 4 && r.h <= 40 && Math.abs(r.x - axis!.x0) < 3)
     .sort((a, b) => a.cy - b.cy);
@@ -317,7 +394,7 @@ function genderOnPage(pageSvg: string, pageHtml: string): GenderBarRow[] {
   groups.forEach((g, gi) => {
     const row: GenderBarRow = { questionText: "", total: null, flicka: null, pojke: null };
     for (const b of g) {
-      const v = Math.round(((b.x + b.w - axis!.x0) / scale) * 10) / 10;
+      const v = Math.round((axis!.v0 + (b.x + b.w - axis!.x0) / scale) * 10) / 10;
       // A printed label right of the bar end must agree
       const label = words.find((w) => /^\d{1,3}%$/.test(w.text) && Math.abs(w.cy - b.cy) < Math.max(3, b.h / 2) && w.x0 >= b.x + b.w - 2 && w.x0 <= b.x + b.w + 30);
       if (label && Math.abs(parseInt(label.text, 10) - v) > 1) return;
@@ -447,9 +524,9 @@ export interface DistributionRow {
 }
 
 /**
- * Merge geometry rows into text-parsed distributions. Geometry wins whenever a
- * verified bar matches a question; bars for questions the text parser missed are
- * added using the canonical question text from `knownQuestions` (the means table).
+ * One distribution per question of the report (`knownQuestions`, the means
+ * table's wording): the verified bar geometry where a bar matches, else the
+ * text-parsed row. Text rows for questions without a mean are passed through.
  */
 export function mergeDistributions(
   textRows: DistributionRow[],
@@ -468,22 +545,104 @@ export function mergeDistributions(
       pctDontKnow: v(b.pcts.dontKnow),
     };
   };
-  const used = new Set<BarRow>();
+  // Every row is filed under the report's own wording of the question (the
+  // means table's), so a chart that prints the question in full — or a text
+  // row read from another chart — can't add a second, differently worded row.
+  const findFor = <T,>(q: string, items: T[], text: (t: T) => string, used: Set<T>) =>
+    items.find((x) => !used.has(x) && normalizeQ(text(x)) === normalizeQ(q)) ??
+    items.find((x) => !used.has(x) && sameQuestion(text(x), q));
+  const usedBars = new Set<BarRow>();
+  const usedText = new Set<DistributionRow>();
+  const rows: DistributionRow[] = [];
   let fromGeometry = 0;
-  const rows = textRows.map((r) => {
-    const b = bars.find((x) => !used.has(x) && sameQuestion(x.questionText, r.questionText));
-    if (!b) return r;
-    used.add(b);
-    fromGeometry++;
-    return toRow(r.questionText, b);
-  });
+  // 1. Geometry (checked against every printed label) for each known question.
+  //    Exact wordings first, so a loose prefix match can't take another question's bar.
+  const pending: string[] = [];
   for (const q of knownQuestions) {
-    if (rows.some((r) => r.questionText === q)) continue;
-    const b = bars.find((x) => !used.has(x) && sameQuestion(x.questionText, q));
-    if (!b) continue;
-    used.add(b);
+    const b = bars.find((x) => !usedBars.has(x) && normalizeQ(x.questionText) === normalizeQ(q));
+    if (b) { usedBars.add(b); rows.push(toRow(q, b)); fromGeometry++; } else pending.push(q);
+  }
+  const noBar: string[] = [];
+  for (const q of pending) {
+    const b = findFor(q, bars, (x) => x.questionText, usedBars);
+    if (b) { usedBars.add(b); rows.push(toRow(q, b)); fromGeometry++; } else noBar.push(q);
+  }
+  // 2. Text-parsed rows only for questions the geometry didn't cover
+  for (const q of noBar) {
+    const t = findFor(q, textRows, (x) => x.questionText, usedText);
+    if (t) { usedText.add(t); rows.push({ ...t, questionText: q }); }
+  }
+  // 3. Text rows for questions without a mean (kept under their own wording)
+  for (const t of textRows) {
+    if (!knownQuestions.some((q) => sameQuestion(q, t.questionText))) rows.push(t);
+  }
+  // 4. Verified bars no question claimed (the means-table wording can be garbled
+  //    and only remapped later, see migration 011): keep them under their own wording
+  for (const b of bars) {
+    if (usedBars.has(b) || rows.some((r) => sameQuestion(r.questionText, b.questionText))) continue;
+    rows.push(toRow(b.questionText, b));
     fromGeometry++;
-    rows.push(toRow(q, b));
   }
   return { rows, fromGeometry };
+}
+
+export interface GenderRow {
+  questionText: string;
+  pctTotal: number | null;
+  pctFlicka: number | null;
+  pctPojke: number | null;
+}
+
+/**
+ * One gender split per question of the report, under the report's own wording.
+ * Where the report has bar geometry or distributions (2019+) only verified bars
+ * are used (small units show only the total bar): the text parser merges
+ * neighbouring questions, takes numbers from other charts and copies the total
+ * into girls/boys when the city suppressed them. Older reports keep their text
+ * rows. Since 2026 the chart has no total bar; the total is then the question's
+ * positive share (Instämmer + Instämmer helt), which is what the chart prints.
+ */
+export function mergeGenderSplits(
+  textRows: GenderRow[],
+  geo: GenderBarRow[],
+  knownQuestions: string[],
+  distributions: DistributionRow[],
+): GenderRow[] {
+  const own = (t: string) =>
+    knownQuestions.find((k) => normalizeQ(k) === normalizeQ(t)) ?? knownQuestions.find((k) => sameQuestion(k, t));
+  const out = new Map<string, GenderRow>();
+  if (geo.length === 0 && distributions.length === 0) {
+    for (const t of textRows) {
+      const q = own(t.questionText) ?? t.questionText;
+      if (!out.has(q)) out.set(q, { ...t, questionText: q });
+    }
+    return [...out.values()];
+  }
+  const positive = (d: DistributionRow | undefined) =>
+    d && (d.pctStronglyAgree !== null || d.pctAgree !== null) ? (d.pctStronglyAgree ?? 0) + (d.pctAgree ?? 0) : null;
+  for (const g of geo) {
+    let q = own(g.questionText);
+    if (!q) {
+      // The chart words the question differently (drops a leading "Jag upplever
+      // att"), or the means table garbled it (remapped later, migration 011; its
+      // distribution is then kept under the chart's wording): take the bar when
+      // its total is the matching distribution's positive share
+      // (the chart may also drop a leading "Jag upplever att")
+      const core = (t: string) => normalizeQ(t).replace(/^jagupplever(att)?/, "");
+      const inside = (a: string, b: string) => { const x = core(a), y = core(b); return Math.min(x.length, y.length) >= 25 && (x.startsWith(y) || y.startsWith(x)); };
+      const d = distributions.find((x) => inside(x.questionText, g.questionText));
+      const pos = positive(d);
+      if (!d || pos === null || g.total === null || Math.abs(pos - g.total) > 1.01) continue;
+      q = d.questionText;
+    }
+    if (out.has(q)) continue;
+    let total = g.total;
+    if (total === null) {
+      const pos = positive(distributions.find((x) => x.questionText === q));
+      if (pos !== null) total = Math.round(pos);
+    }
+    if (total === null && g.flicka === null && g.pojke === null) continue;
+    out.set(q, { questionText: q, pctTotal: total, pctFlicka: g.flicka, pctPojke: g.pojke });
+  }
+  return [...out.values()];
 }
